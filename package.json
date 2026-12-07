@@ -7,10 +7,13 @@
     "dev": "MF_DEV=1 node server.js",
     "loadtest": "node tools/loadtest.js",
     "verify": "node tools/verify.js",
-    "build:steam": "node tools/build-steam.js"
+    "build:steam": "node tools/build-steam.js",
+    "check:cosmetics": "node tools/check-cosmetics.js"
   },
   "dependencies": {
     "express": "^4.18.2",
+    "jose": "^5.10.0",
+    "pg": "^8.23.1",
     "socket.io": "^4.7.4"
   },
   "engines": {

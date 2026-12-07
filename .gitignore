@@ -8,3 +8,4 @@ tools/pages/build/
 Thumbs.db
 dist-steam/
 steam/node_modules/
+steam/release/

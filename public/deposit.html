@@ -136,7 +136,7 @@ foot{display:block}
 <body>
 <header class="top"><div class="top-in">
 <a class="logo" href="/"><i>M</i><b>MONEYFRONT</b></a>
-<nav class="nav" aria-label="Main"><a href="/game">Play</a><a href="/lobby">Lobby</a><a href="/leaderboard">Leaderboard</a><a href="/create">Create</a><a href="/hideout">Hideout</a><a href="/profile" class=on>Profile</a></nav>
+<nav class="nav" aria-label="Main"><a href="/lobby">Lobby</a><a href="/leaderboard">Leaderboard</a><a href="/create">Create</a><a href="/hideout">Hideout</a><a href="/profile" class=on>Profile</a></nav>
 <a class="bal" href="/profile" title="Your Moneyfront balance">0.00 SOL</a>
 </div></header>
 <main>
@@ -169,7 +169,7 @@ foot{display:block}
 </div>
 </main>
 <footer class="foot"><div class="foot-in"><div><a href="/terms">Terms</a><a href="/terms#fair">Fair play</a><a href="/terms#faq">FAQ</a><a href="/math">Game math</a><a href="/settings">Settings</a></div><div>Moneyfront prototype · devnet only · not yet accepting real funds</div></div></footer>
-<script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>
+<script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js" integrity="sha384-xo1g+ODR6i1cxIVZeALc/apXFHeaJHO1j1whMO3dhtdBChWeaihnDs7UnXs9ch78" crossorigin="anonymous"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'k':String(Math.round(n));

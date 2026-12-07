@@ -26,23 +26,35 @@ const SNAP_EVERY = 2;             // ticks per broadcast
 const MAX_ROOMS = +process.env.MAX_ROOMS || 40;
 const EMPTY_ROOM_MS = 60000;
 const MATCH_MINUTES = +process.env.MATCH_MINUTES || 15;   // a match ends on time if nobody has won
-const DEV = process.env.MF_DEV === '1';                // local testing only: lets a client grant itself gold
-const COLS = ['#2f80ed','#e6194b','#3cb44b','#f58231','#ffe119','#46e0e0','#911eb4','#f032e6','#ff6f61','#b9f55c','#14b8a6','#ff3d81','#9a6324','#6a5acd','#1e90ff','#ff8c00','#dc143c','#20b2aa','#c71585','#adff2f','#4682b4','#d2691e','#fabebe','#e6beff'];
+const DEV = process.env.MF_DEV === '1';
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';  // set on Render/Fly/any host that puts a proxy in front, so limits see the real visitor address
+const MAX_SOCKETS_PER_IP = +process.env.MAX_SOCKETS_PER_IP || 8;
+const MAX_ROOMS_PER_IP = 3;
+const MAX_RECORDED_CMDS = 60000;                // local testing only: lets a client grant itself gold
+// Colours handed out when a player's own pick is taken or too close to someone else's. All are checked against the map colours.
+const COLS = ['#00a2ff','#e6194b','#00d68f','#f58231','#ffe119','#46e0e0','#911eb4','#f032e6','#7b1e3a','#b9f55c','#c4a6ff','#7c4dff','#ff3d81','#c9a227','#1c1f24','#ff8c00','#9a6324','#18e0ff','#c2410c','#ff2fb3','#5b3bd6','#00e5c8','#ffb000','#d2691e'];
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const colDist = (a, b) => { const x = hexRgb(a), y = hexRgb(b), rm = (x[0] + y[0]) / 2, dr = x[0] - y[0], dg = x[1] - y[1], db = x[2] - y[2]; return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db); };
+const MAP_COLS = ['#6aa043', '#548a3c', '#e1e9ee', '#8a8076', '#173f6b', '#296296', '#e3d6a2', '#8c918b', '#7f8890', '#a39d95'];
 
 const app = express();
 app.disable('x-powered-by');
+if (TRUST_PROXY) app.set('trust proxy', 1);
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');                 // nobody else may put these pages in a frame
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
 app.get('/healthz', (req, res) => res.json({ ok: true, tickAvgMs: perf.ticks ? +(perf.ms / perf.ticks).toFixed(2) : 0, tickMaxMs: +perf.max.toFixed(1), rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.players.length, 0) }));
 // Finished matches, for the Provably fair page and tools/verify.js
+app.use('/api', (req, res, next) => { const o = req.headers.origin; if (o && ORIGINS.includes(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); } next(); });
 app.get('/api/matches', (req, res) => res.json([...records.values()].slice(-30).reverse().map(r => ({ code: r.code, ended: r.ended, map: r.map, players: r.names.length, ticks: r.ticks }))));
 app.get('/api/match/:code', (req, res) => {
   const code = cleanCode(req.params.code), r = records.get(code), live = rooms.get(code);
-  if (ORIGINS.length) res.setHeader('Access-Control-Allow-Origin', ORIGINS[0]);
   if (r) return res.json(r);
   if (live) return res.json({ code, commit: live.commit, live: true });   // seed stays secret until the match ends
   res.status(404).json({ error: 'No finished match with that code. Records are kept for the newest 200 matches and are lost when the server restarts.' });
@@ -60,24 +72,30 @@ const io = new Server(server, {
 const rooms = new Map();            // code -> room
 const records = new Map();          // code -> finished match record (kept in memory, newest 200)
 const byToken = new Map();          // token -> room (for reconnects)
+const socketsByIp = new Map();      // address -> open connections
+const roomsByIp = new Map();        // address -> lobbies it created that are still open
+const ipOf = sock => (TRUST_PROXY && String(sock.handshake.headers['x-forwarded-for'] || '').split(',')[0].trim()) || sock.handshake.address || 'unknown';
 
 const cleanName = s => (String(s || '').replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 16)) || 'Player';
 const cleanCol = s => (/^#[0-9a-f]{6}$/i.test(String(s)) ? String(s).toLowerCase() : '');
+const SKIN_KEYS = ['territory', 'border', 'trail', 'blast', 'boat'];
+const cleanSkin = k => { const o = {}; for (const c of SKIN_KEYS) o[c] = k && /^[a-z]{1,12}$/.test(k[c]) ? k[c] : 'classic'; return o; };   // looks only; never affects the match
 const cleanSeed = s => String(s || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 32) || '0';
 const cleanCode = s => String(s || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
 const newCode = () => { let c; do { c = Math.random().toString(36).slice(2, 7).toUpperCase(); } while (rooms.has(c)); return c; };
 
-function makeRoom(code, isPublic) {
+function makeRoom(code, isPublic, ip) {
   // Fairness: the server picks its secret seed now and shows only its hash, before anyone joins.
   const serverSeed = crypto.randomBytes(32).toString('hex');
-  const room = { code, public: isPublic, serverSeed, commit: sha256(serverSeed), simTicks: 0, rec: null, phase: 'lobby', players: [], sim: null, timer: null, countdown: null, startsIn: null, tickN: 0, pickEnds: 0, emptySince: 0 };
+  const room = { code, public: isPublic, serverSeed, commit: sha256(serverSeed), simTicks: 0, rec: null, ip, phase: 'lobby', players: [], sim: null, timer: null, countdown: null, startsIn: null, tickN: 0, pickEnds: 0, emptySince: 0 };
   rooms.set(code, room);
+  if (ip) roomsByIp.set(ip, (roomsByIp.get(ip) || 0) + 1);
   return room;
 }
 function destroyRoom(room) {
   clearInterval(room.timer); clearInterval(room.countdown);
   for (const p of room.players) if (byToken.get(p.token) === room) byToken.delete(p.token);
-  rooms.delete(room.code);
+  if (rooms.delete(room.code) && room.ip) { const n = (roomsByIp.get(room.ip) || 1) - 1; if (n > 0) roomsByIp.set(room.ip, n); else roomsByIp.delete(room.ip); }
 }
 function uniqueName(room, name, self) {
   let n = name, k = 2;
@@ -85,9 +103,11 @@ function uniqueName(room, name, self) {
   return n;
 }
 function pickCol(room, want, self) {
-  const used = new Set(room.players.filter(p => p !== self).map(p => p.col));
-  if (want && !used.has(want)) return want;
-  return COLS.find(c => !used.has(c)) || COLS[room.players.length % COLS.length];
+  // A player keeps their colour only if it cannot be confused with the map or with anyone already in the room.
+  const used = room.players.filter(p => p !== self).map(p => p.col);
+  const ok = c => MAP_COLS.every(m => colDist(c, m) >= 120) && used.every(u => colDist(c, u) >= 90);
+  if (want && ok(want)) return want;
+  return COLS.find(ok) || COLS.find(c => !used.includes(c)) || COLS[room.players.length % COLS.length];
 }
 function sendLobby(room) {
   for (const p of room.players) {
@@ -123,6 +143,7 @@ function startMatch(room) {
     const maps = room.sim.maps();
     const map = maps[parseInt(seed.slice(0, 8), 16) % maps.length];
     room.sim.setup(room.players.length, room.players.map(p => p.name), room.players.map(p => p.col), map);
+    room.sim.setSkins(room.players.map(p => p.skin));
     room.rec = { v: 1, code: room.code, started: Date.now(), commit: room.commit, clientSeeds, map, limitMs: MATCH_MINUTES * 60000,
       names: room.players.map(p => p.name), cols: room.players.map(p => p.col), spawns: [], cmds: [] };
   } catch (e) {
@@ -188,7 +209,13 @@ function tickRoom(room) {
 }
 
 io.on('connection', sock => {
-  let room = null, me = null, cmds = 0, cmdWindow = Date.now();
+  const ip = ipOf(sock);
+  const open = (socketsByIp.get(ip) || 0) + 1;
+  if (open > MAX_SOCKETS_PER_IP) { sock.emit('busy', 'Too many connections from your network.'); return sock.disconnect(true); }
+  socketsByIp.set(ip, open);
+  let room = null, me = null, cmds = 0, cmdWindow = Date.now(), events = 0, evWindow = Date.now();
+  // every message counts against a flood limit; a client that blows through it is dropped
+  sock.use((packet, next) => { const now = Date.now(); if (now - evWindow > 1000) { evWindow = now; events = 0; } if (++events > 40) return sock.disconnect(true); next(); });
 
   sock.on('join', data => {
     if (me || !data || typeof data !== 'object') return;
@@ -210,12 +237,12 @@ io.on('connection', sock => {
       room = rooms.get(code);
       if (room && room.phase !== 'lobby') { sock.emit('busy', 'That match has already started.'); room = null; return; }
       if (room && room.players.length >= MAX_PLAYERS) { sock.emit('busy', 'That room is full.'); room = null; return; }
-      if (!room) { if (rooms.size >= MAX_ROOMS) { sock.emit('busy', 'The server is full right now. Try again in a minute.'); return; } room = makeRoom(code, false); }
+      if (!room) { if (rooms.size >= MAX_ROOMS || (roomsByIp.get(ip) || 0) >= MAX_ROOMS_PER_IP) { sock.emit('busy', 'The server is full right now. Try again in a minute.'); return; } room = makeRoom(code, false, ip); }
     } else {
       room = [...rooms.values()].find(r => r.public && r.phase === 'lobby' && r.players.length < MAX_PLAYERS);
-      if (!room) { if (rooms.size >= MAX_ROOMS) { sock.emit('busy', 'The server is full right now. Try again in a minute.'); return; } room = makeRoom(newCode(), true); }
+      if (!room) { if (rooms.size >= MAX_ROOMS || (roomsByIp.get(ip) || 0) >= MAX_ROOMS_PER_IP) { sock.emit('busy', 'The server is full right now. Try again in a minute.'); return; } room = makeRoom(newCode(), true, ip); }
     }
-    me = { token, sock, name: '', col: '', pid: -1, seed: cleanSeed(data.seed) };
+    me = { token, sock, name: '', col: '', pid: -1, seed: cleanSeed(data.seed), skin: cleanSkin(data.skin) };
     me.name = uniqueName(room, cleanName(data.name), me);
     me.col = pickCol(room, cleanCol(data.col), me);
     room.players.push(me); byToken.set(token, room);
@@ -234,7 +261,7 @@ io.on('connection', sock => {
     if (!me || !room || !room.sim || me.pid < 0 || !c || typeof c !== 'object') return ack({ r: 'x' });
     const now = Date.now();
     if (now - cmdWindow > 1000) { cmdWindow = now; cmds = 0; }
-    if (++cmds > 15) return ack({ r: 'Slow down a little.' });
+    if (++cmds > 10) return ack({ r: 'Slow down a little.' });
     try {
       if (c.t === 'spawn') {
         const r = room.phase === 'pick' ? room.sim.spawn(me.pid, c.i) : 'The match has already started.';
@@ -243,7 +270,7 @@ io.on('connection', sock => {
       }
       if (room.phase !== 'play') return ack({ r: 'The match is not running.' });
       const clean = { t: String(c.t).slice(0, 12), i: Number.isInteger(c.i) ? c.i : undefined, o: Number.isInteger(c.o) ? c.o : undefined, f: typeof c.f === 'number' ? Math.round(c.f * 100) / 100 : undefined };
-      room.rec.cmds.push([room.simTicks, me.pid, clean]);
+      if (room.rec.cmds.length < MAX_RECORDED_CMDS) room.rec.cmds.push([room.simTicks, me.pid, clean]); else room.rec.truncated = true;   // replay no longer possible, and the record says so
       ack(room.sim.cmd(me.pid, clean));
     } catch (e) { console.error(`[${room.code}] command failed`, c, e); ack({ r: 'x' }); }
   });
@@ -251,6 +278,7 @@ io.on('connection', sock => {
   if (DEV) sock.on('dev', n => { if (me && room && room.sim && me.pid >= 0) { room.sim.devGold(me.pid, Math.min(1e9, +n || 0)); room.rec.dev = true; } });
 
   sock.on('disconnect', () => {
+    const left = (socketsByIp.get(ip) || 1) - 1; if (left > 0) socketsByIp.set(ip, left); else socketsByIp.delete(ip);
     if (!me || !room) return;
     if (me.sock === sock) me.sock = null;
     if (room.phase === 'lobby') {

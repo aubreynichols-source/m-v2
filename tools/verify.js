@@ -34,6 +34,7 @@ async function main() {
   checks.push(['Replaying every recorded click gives the same final state (' + out.hash + ')', out.hash === rec.hash]);
   checks.push(['The same winner comes out', (out.over ? out.over.leader : -1) === rec.leader]);
   for (const [label, ok] of checks) console.log((ok ? 'PASS  ' : 'FAIL  ') + label);
+  if (rec.truncated) console.log('NOTE  This match had more commands than the record keeps, so a full replay is not possible.');
   if (rec.dev) console.log('NOTE  This match was played on a test server with the gold shortcut on, so the replay may not match.');
   process.exit(checks.every(c => c[1]) ? 0 : 1);
 }

@@ -49,14 +49,17 @@ No money is handled anywhere in this code. Matches are free.
 One codebase, one switch. `public/config.js` sets `MF_EDITION` to `'web'` or `'steam'`.
 
 - **web**: SOL is the premium currency in the Hideout; wallet and deposit pages exist (all prototype, no real money moves).
-- **steam**: no SOL, no wallet, no deposit or sign-in pages, no bounty copy. Cosmetics, bundles and the pass cost Credits only, earned from matches and the hideout.
+- **steam**: the game is called **Frontline** there (set `GAME_NAME` to change it). No SOL, no wallet, no deposit or sign-in pages, no bounty copy. Cosmetics, bundles and the pass cost Credits only, earned from matches and the hideout.
 
 ```
 node tools/build-steam.js https://your-multiplayer-server   # writes dist-steam/
 cd steam && npm install && npm start                         # opens it as a desktop app (Electron)
 ```
 
-The desktop wrapper in `steam/` has not been run or packaged yet, and is not wired to Steamworks (needs a Steam app id).
+`cd steam && npm run dist` then builds `steam/release/win-unpacked/`, the folder (with `Moneyfront.exe`) that gets uploaded to Steam.
+
+Tested on Linux: the wrapper runs from source and as a packaged build, and loads the home page, a match and the hideout with no SOL anywhere.
+The Windows build has to be made on a Windows PC; the `.exe` has not been run yet. It is not wired to Steamworks (needs a Steam app id).
 Every game feature added to `public/` reaches the Steam edition on the next build.
 
 ## Deploy

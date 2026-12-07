@@ -132,5 +132,5 @@ tags();setTimeout(tags,700);update();
 try{dispatchEvent(new CustomEvent('wallet-standard:app-ready',{detail:{register:reg}}))}catch(_){}
 """
 page('moneyfront-deposit.html', 'Moneyfront Deposit', 'Profile', body, script, css,
-     pre='<script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>')
+     pre='<script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js" integrity="sha384-xo1g+ODR6i1cxIVZeALc/apXFHeaJHO1j1whMO3dhtdBChWeaihnDs7UnXs9ch78" crossorigin="anonymous"></script>')
 print('deposit ok')

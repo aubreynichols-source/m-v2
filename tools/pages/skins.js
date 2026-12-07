@@ -2,16 +2,19 @@
 const SKINS={
  territory:[
   {id:'classic',name:'Classic',price:0,tier:'Standard',desc:'Solid nation colour.'},
-  {id:'stripes',name:'Warpaint',price:.05,tier:'Common',desc:'Diagonal battle stripes.'},
-  {id:'checker',name:'Flagstone',price:.05,tier:'Common',desc:'Checkered paving.'},
-  {id:'grid',name:'Survey Grid',price:.08,tier:'Rare',desc:'Cartographer’s grid lines.'},
-  {id:'carbon',name:'Carbon Weave',price:.1,tier:'Rare',desc:'Woven carbon fibre.'},
-  {id:'camo',name:'Jungle Camo',price:.12,tier:'Rare',desc:'Blotched woodland camouflage.'},
+  {id:'stripes',name:'Warpaint',price:.05,tier:'Common',desc:'Bold chevrons marching across your land.'},
+  {id:'checker',name:'Flagstone',price:.05,tier:'Common',desc:'Hand-laid paving, every stone a slightly different shade.'},
+  {id:'grid',name:'Survey Grid',price:.08,tier:'Rare',desc:'Fine map grid with heavy section lines and lit survey points.'},
+  {id:'carbon',name:'Carbon Weave',price:.1,tier:'Rare',desc:'Twill-woven carbon fibre with a satin sheen.'},
+  {id:'scales',name:'Dragon Scale',price:.1,tier:'Rare',desc:'Overlapping armoured scales.'},
+  {id:'camo',name:'Digital Camo',price:.12,tier:'Rare',desc:'Pixel camouflage in three shades of your own colour. It never blends into the map.'},
   {id:'topo',name:'Topographic',price:.15,tier:'Epic',desc:'Contour lines that follow the real terrain.'},
-  {id:'circuit',name:'Circuitry',price:.2,tier:'Epic',desc:'Glowing circuit traces.'},
-  {id:'gold',name:'Gold Rush',price:.5,tier:'Legendary',desc:'Gilded land that glitters as it spreads.'},
-  {id:'hazard',name:'Hazard',price:null,season:1,tier:'Season',desc:'Black-and-yellow warning stripes.'},
-  {id:'aurora',name:'Aurora',price:null,season:1,tier:'Season',desc:'Shifting northern-lights bands.'},
+  {id:'circuit',name:'Circuitry',price:.2,tier:'Epic',desc:'Glowing circuit traces and solder points.'},
+  {id:'ripple',name:'Shockwave',price:.15,tier:'Epic',desc:'Rings rippling out across your territory.'},
+  {id:'stars',name:'Starfield',price:.18,tier:'Epic',desc:'A night sky in your colour, scattered with stars.'},
+  {id:'gold',name:'Gold Rush',price:.5,tier:'Legendary',desc:'Veins of gold and glittering flecks running through your colour.'},
+  {id:'hazard',name:'Hazard',price:null,season:1,tier:'Season',desc:'Warning stripes in your colour, edged with yellow tape.'},
+  {id:'aurora',name:'Aurora',price:null,season:1,tier:'Season',desc:'Flowing bands of light.'},
  ],
  border:[
   {id:'classic',name:'Classic',price:0,tier:'Standard',desc:'Dark ink outline.'},
@@ -40,25 +43,25 @@ const SKINS={
  ],
  boat:[
   {id:'classic',name:'Classic',price:0,tier:'Standard',desc:'Your nation colour.'},
-  {id:'ivory',name:'Ivory',price:.05,tier:'Common',desc:'Bone-white hulls.'},
-  {id:'stealth',name:'Stealth',price:.1,tier:'Rare',desc:'Matte black hulls.'},
+  {id:'ivory',name:'Ivory',price:.05,tier:'Common',desc:'Bone-white hulls with your colour on the deck band.'},
+  {id:'stealth',name:'Gunmetal',price:.1,tier:'Rare',desc:'Brushed steel hulls with your colour on the deck band.'},
   {id:'gold',name:'Treasure Fleet',price:.2,tier:'Epic',desc:'Gold-plated boats and warships.'},
   {id:'crimson',name:'Crimson Fleet',price:null,season:1,tier:'Season',desc:'Deep red hulls.'},
  ],
  color:[
-  {id:'#2f80ed',name:'Cobalt',price:0,tier:'Standard',desc:'Nation colour.'},
+  {id:'#00a2ff',name:'Azure',price:0,tier:'Standard',desc:'Bright sky blue. Stands out from water.'},
   {id:'#e6194b',name:'Scarlet',price:0,tier:'Standard',desc:'Nation colour.'},
-  {id:'#3cb44b',name:'Forest',price:0,tier:'Standard',desc:'Nation colour.'},
+  {id:'#00d68f',name:'Jade',price:0,tier:'Standard',desc:'Cool mint green. Stands out from grassland.'},
   {id:'#f58231',name:'Tangerine',price:0,tier:'Standard',desc:'Nation colour.'},
   {id:'#ffe119',name:'Sun',price:.02,tier:'Common',desc:'Nation colour.'},
   {id:'#46e0e0',name:'Glacier',price:.02,tier:'Common',desc:'Nation colour.'},
   {id:'#911eb4',name:'Royal Purple',price:.02,tier:'Common',desc:'Nation colour.'},
   {id:'#f032e6',name:'Orchid',price:.02,tier:'Common',desc:'Nation colour.'},
-  {id:'#ff6f61',name:'Coral',price:.02,tier:'Common',desc:'Nation colour.'},
+  {id:'#7b1e3a',name:'Wine',price:.02,tier:'Common',desc:'Deep burgundy.'},
   {id:'#b9f55c',name:'Signal Lime',price:.03,tier:'Rare',desc:'Nation colour.'},
-  {id:'#f5f5f0',name:'Snow',price:.04,tier:'Rare',desc:'Nation colour.'},
+  {id:'#c4a6ff',name:'Lavender',price:.04,tier:'Rare',desc:'Pale violet. Readable on snow.'},
   {id:'#1c1f24',name:'Obsidian',price:.05,tier:'Epic',desc:'Nation colour.'},
-  {id:'#14b8a6',name:'Teal',price:null,season:1,tier:'Season',desc:'Nation colour.'},
+  {id:'#7c4dff',name:'Ultraviolet',price:null,season:1,tier:'Season',desc:'Electric violet.'},
   {id:'#ff3d81',name:'Neon Rose',price:null,season:1,tier:'Season',desc:'Nation colour.'},
   {id:'#c9a227',name:'Bullion',price:null,season:1,tier:'Season',desc:'Nation colour.'},
  ],
@@ -68,7 +71,7 @@ const TIER_COL={Standard:'#83958a',Common:'#cfd8cc',Rare:'#5fb3e8',Epic:'#b49cff
 // ---- Ownership, prices, weekly shelf, bundles, season pass ----
 // Prototype: ownership, balance and XP live in this browser. At launch the server is the source of truth.
 const PASS={season:1,name:'Frontline',tiers:30,xpPer:400,price:.4,
- free:{2:['color','#14b8a6'],6:['border','white'],12:['border','ember'],18:['trail','comet'],24:['blast','nova'],30:['territory','stripes']},
+ free:{2:['color','#7c4dff'],6:['border','white'],12:['border','ember'],18:['trail','comet'],24:['blast','nova'],30:['territory','stripes']},
  prem:{1:['boat','crimson'],4:['territory','hazard'],7:['color','#ff3d81'],10:['trail','fire'],14:['blast','void'],17:['color','#c9a227'],20:['territory','topo'],23:['border','neon'],26:['boat','stealth'],30:['territory','aurora']}};
 const BUNDLES=[
  {id:'midas',name:'Midas Collection',off:.32,desc:'Everything gold.',items:[['territory','gold'],['border','gold'],['trail','royal'],['blast','gold'],['boat','gold']]},
@@ -142,28 +145,36 @@ function buy(kind,cat,id,cur){if(STEAM_ED)cur='cr';// returns '' on success or a
  return '';
 }
 function skinLoad(){let e={};try{e=JSON.parse(localStorage.getItem('mf_equip')||'{}')}catch(_){}for(const[k]of SKIN_CATS)if(!SKINS[k].some(s=>s.id===e[k])||!isOwned(k,e[k]))e[k]='classic';return e}
-function colorLoad(){const c=lsGet('mf_color','#2f80ed');return isOwned('color',c)?c:'#2f80ed'}
+function colorLoad(){const c=lsGet('mf_color','#00a2ff');return isOwned('color',c)?c:'#00a2ff'}
 function skinSave(e){try{localStorage.setItem('mf_equip',JSON.stringify(e))}catch(_){}}
 function skinHash(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
+// Fairness rule for every territory skin: it is a pattern in shades of the nation's own colour.
+// It may lighten, darken, or add a small accent, but the land must still read as that nation at a glance,
+// and no skin may look like terrain or like another nation. tools/check-cosmetics.js enforces this.
 // brightness/colour for one territory cell; base = [r,g,b]; returns [r,g,b]
 function skinCell(id,x,y,base,el){
  let [r,g,b]=base,k=1;
+ const tint=(t,R,G,B)=>{r+=(R-r)*t;g+=(G-g)*t;b+=(B-b)*t};
  switch(id){
-  case 'stripes':k=((x+y)>>2)&1?1:.72;break;
-  case 'checker':k=(((x>>2)+(y>>2))&1)?1:.76;break;
-  case 'grid':k=(x%6===0||y%6===0)?.62:1;break;
-  case 'carbon':k=((((x+y)&3)<2)!==(((x-y)&3)<2))?.8:1.04;break;
-  case 'camo':{const n=Math.sin(x*.21+Math.sin(y*.17)*2)+Math.sin(y*.23+Math.sin(x*.13)*2);k=n>.7?.66:n>-.4?.84:1.05;r=r*.85+40*.15;g=g*.85+70*.15;b=b*.85+30*.15;break}
-  case 'topo':{const e=el===undefined?(Math.sin(x*.09)+Math.cos(y*.08))*.5:el,f=(e*36)%1;k=f<.14?.58:1;break}
-  case 'circuit':{const on=(x%8===0&&y%3!==0)||(y%8===0&&x%3!==0)||(x%8===4&&y%8===4);if(on){r=Math.min(255,r*.5+200*.5);g=Math.min(255,g*.5+240*.5);b=Math.min(255,b*.5+255*.5)}else k=.82;break}
-  case 'hazard':{const on=((x+y)>>2)&1;if(on){r=r*.25+245*.75;g=g*.25+200*.75;b=b*.25+30*.75}else{r=r*.3+22*.7;g=g*.3+22*.7;b=b*.3+24*.7}break}
-  case 'aurora':{const w=Math.sin(x*.12+Math.sin(y*.09)*2.2)*.5+.5,v=Math.sin(y*.05+x*.02)*.5+.5;r=r*.45+(40+120*v)*.55;g=g*.45+(200+50*w)*.55;b=b*.45+(150+100*(1-w))*.55;k=.95+.1*w;break}
-  case 'gold':{r=r*.35+217*.65;g=g*.35+180*.65;b=b*.35+74*.65;const h=skinHash(x,y);k=h>.985?1.45:h>.9?1.12:((x+y)%7===0?1.06:.94);break}
+  case 'stripes':{const u=(x+Math.abs((y%16)-8))>>2;k=u&1?1.05:.74;if(((x+Math.abs((y%16)-8))&3)===0)k*=.9;break}
+  case 'checker':{const row=y>>2,ox=(row&1)*3,bx=(x+ox)%6,by=y&3;k=(bx===0||by===0)?.66:.93+skinHash(((x+ox)/6)|0,row)*.2;break}
+  case 'grid':{const M=x%12===0||y%12===0,m=x%4===0||y%4===0;k=M?.56:m?.86:1.03;if(x%12===0&&y%12===0){tint(.7,255,255,255);k=1}break}
+  case 'carbon':{const a=((x+2*y)&7)<4;k=a?((x&1)?1.1:.95):((y&1)?.78:.66);break}
+  case 'scales':{const ry=y%6,row=(y/6)|0,cx=((x+(row&1)*5)%10)-5,d=cx*cx+(ry-6)*(ry-6);k=d>=30&&d<43?.56:1.1-ry*.05;break}
+  case 'camo':{const n=skinHash((x/3)|0,(y/3)|0)*.9+Math.sin(x*.07+Math.sin(y*.05)*2)*.5+Math.sin(y*.09)*.3;k=n>.95?1.16:n>.35?.9:.66;break}
+  case 'topo':{const e=el===undefined?(Math.sin(x*.09)+Math.cos(y*.08))*.5:el,f=(e*36)%1;k=f<.14?.55:.9+Math.min(1,Math.max(0,e))*.2;break}
+  case 'circuit':{const tr=(x%8===0&&y%3!==0)||(y%8===0&&x%3!==0),node=(x%8===0&&y%8===0)||(x%8===4&&y%8===4);if(node)tint(.85,255,255,255);else if(tr)tint(.42,255,255,255);else k=.8;break}
+  case 'ripple':{const dx=(x%64)-32,dy=(y%64)-32,w=Math.sin(Math.hypot(dx,dy)*.55);k=w>.75?1.14:w<-.6?.7:.94;break}
+  case 'stars':{const h=skinHash(x,y);k=.88+Math.sin(x*.05+y*.03)*.07;if(h>.992){tint(.95,255,255,255);k=1}else if(h>.975){tint(.45,255,255,255);k=1}break}
+  case 'hazard':{const u=(x+y)&7;k=u<4?1.08:.72;if(u===0){tint(.5,250,210,40);k=1}break}
+  case 'aurora':{const w=Math.sin(x*.12+Math.sin(y*.09)*2.2)*.5+.5,v=Math.sin(y*.05+x*.02)*.5+.5,R=r,G=g,B=b;tint(.2*w,G,B,R);tint(.14*v,255,255,255);k=.86+.24*w;break}
+  case 'gold':{const vein=Math.abs(Math.sin(x*.19+Math.sin(y*.11)*2.4+y*.07))<.1,h=skinHash(x,y);if(h>.988){tint(.9,255,236,150);k=1}else if(vein){tint(.78,225,180,60);k=1.05}else k=.95+(h>.9?.08:0);break}
  }
- return[Math.min(255,r*k),Math.min(255,g*k),Math.min(255,b*k)];
+ return[Math.max(0,Math.min(255,r*k)),Math.max(0,Math.min(255,g*k)),Math.max(0,Math.min(255,b*k))];
 }
+// Borders always stay a clear, unbroken outline in a colour that contrasts with the nation's fill.
 function skinBorder(id,base){
- switch(id){case 'white':return[235,240,236];case 'frost':return[170,225,255];case 'gold':return[240,200,80];case 'ember':return[255,130,40];
+ switch(id){case 'white':return[240,244,240];case 'frost':return[170,225,255];case 'gold':return[240,200,80];case 'ember':return[255,130,40];
   case 'neon':return[Math.min(255,base[0]*1.25+60),Math.min(255,base[1]*1.25+60),Math.min(255,base[2]*1.25+60)];
   default:return[base[0]*.55,base[1]*.55,base[2]*.55]}
 }
@@ -174,4 +185,5 @@ function skinTrail(id,j,t){
   case 'royal':return'rgba(255,'+(220-j*6)+',90,'+a+')';case 'comet':return'rgba('+(235-j*10)+','+(245-j*6)+',255,'+a+')';case 'rainbow':return'hsla('+((t*400+j*40)%360)+',95%,62%,'+a+')';default:return'rgba(255,'+(180-j*12)+',80,'+a+')'}
 }
 function skinBlast(id){return{classic:[255,140,50,255,230,160],plasma:[90,190,255,200,240,255],toxic:[120,255,90,220,255,180],void:[150,80,255,220,190,255],gold:[255,210,80,255,245,190],nova:[255,120,200,255,240,250]}[id]||[255,140,50,255,230,160]}
-function skinHull(id){return{ivory:'#e8e2d0',stealth:'#22292e',gold:'#c9a227',crimson:'#8b1e2d'}[id]||null}
+// Hull paint. Ships always keep a deck band in the nation's own colour (drawn by the game), so nobody can hide whose ship it is.
+function skinHull(id){return{ivory:'#e8e2d0',stealth:'#8a97a1',gold:'#c9a227',crimson:'#8b1e2d'}[id]||null}
