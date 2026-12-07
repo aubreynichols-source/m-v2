@@ -140,8 +140,8 @@ h1 em{font-style:normal;color:var(--gold);text-shadow:0 0 60px rgba(185,245,92,.
 .buy svg{width:38px;height:38px;display:block;margin:0 auto 10px}
 .buy b{display:block;font:800 19px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.03em}
 .buy span{display:block;color:var(--gold);font:700 15px 'DM Sans',sans-serif;margin-top:4px;font-variant-numeric:tabular-nums}
-.train{animation:train 5s linear infinite}@keyframes train{from{transform:translate(118px,92px)}to{transform:translate(310px,120px)}}
-.train2{animation:train2 6s linear infinite}@keyframes train2{from{transform:translate(118px,92px)}to{transform:translate(190px,236px)}}
+.train{animation:train 5s linear infinite}@keyframes train{0%{transform:translate(118px,92px) rotate(0)}86%{transform:translate(310px,92px) rotate(0)}88%{transform:translate(310px,93px) rotate(90deg)}100%{transform:translate(310px,120px) rotate(90deg)}}
+.train2{animation:train2 6s linear infinite}@keyframes train2{0%{transform:translate(118px,92px) rotate(90deg)}65%{transform:translate(118px,236px) rotate(90deg)}67%{transform:translate(119px,236px) rotate(0)}100%{transform:translate(190px,236px) rotate(0)}}
 .ship{animation:ship 9s linear infinite}@keyframes ship{from{transform:translate(374px,204px)}to{transform:translate(552px,91px)}}
 .coin{animation:coin 2.6s ease-out infinite}@keyframes coin{0%{opacity:0;transform:translateY(6px)}20%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
 
@@ -189,7 +189,7 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
  .hero{min-height:90vh;padding:130px 20px 60px}h1{font-size:clamp(44px,12vw,70px)}.stats-row{gap:24px}}
 @media(max-width:520px){.lands{grid-template-columns:minmax(0,1fr)}.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:minmax(0,1fr)}.fact{border-right:0;border-bottom:1px solid var(--line)}.fact:last-child{border-bottom:0}.frame .cap{grid-template-columns:minmax(0,1fr)}.frame .n{display:none}.steps li{grid-template-columns:44px minmax(0,1fr)}.steps li::before{font-size:48px}.ledger dd{font-size:22px}}
 @media(max-width:420px){.nav .brand b{display:none}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn-play:hover{transform:none}.march,.bob,.wave,.snowf,.train,.train2,.ship,.coin{animation:none}.train{transform:translate(214px,106px)}.train2{transform:translate(154px,164px)}.ship{transform:translate(460px,140px)}.march{transform:translateX(150px)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn-play:hover{transform:none}.march,.bob,.wave,.snowf,.train,.train2,.ship,.coin{animation:none}.train{transform:translate(214px,92px)}.train2{transform:translate(118px,164px) rotate(90deg)}.ship{transform:translate(460px,140px)}.march{transform:translateX(150px)}}
 </style>
 </head>
 <body>
@@ -271,11 +271,11 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
   <path d="M470 0h170v150c-40 14-70 6-100-10s-80-30-80-70 0-50 10-70z" fill="#e6194b"/>
   <path d="M0 0h380c30 30 10 70 30 110s-30 80-10 120-20 60-60 70H0z" fill="none" stroke="#a9541a" stroke-width="3"/>
   <path d="M470 0h170v150c-40 14-70 6-100-10s-80-30-80-70 0-50 10-70z" fill="none" stroke="#8f0f2c" stroke-width="3"/>
-  <g stroke="#07110d" stroke-width="7" stroke-linecap="round" opacity=".45"><path d="M118 92L310 120M118 92L190 236M118 92L366 206"/></g>
-  <g stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M118 92L310 120M118 92L190 236M118 92L366 206"/></g>
+  <g stroke="#07110d" stroke-width="7" stroke-linecap="round" opacity=".45"><path d="M118 92H310V120M118 92V236H190M118 92V206H366"/></g>
+  <g stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M118 92H310V120M118 92V236H190M118 92V206H366"/></g>
   <path d="M374 204L560 86" stroke="#cfe6f7" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round" opacity=".7"/>
-  <g class="train"><g transform="rotate(8.3)"><rect x="-13" y="-6" width="26" height="12" rx="3" fill="#07110d" stroke="#fff" stroke-width="1.5"/><circle cx="9" cy="0" r="2" fill="#ffe9a8"/></g></g>
-  <g class="train2"><g transform="rotate(63.4)"><rect x="-13" y="-6" width="26" height="12" rx="3" fill="#07110d" stroke="#fff" stroke-width="1.5"/><circle cx="9" cy="0" r="2" fill="#ffe9a8"/></g></g>
+  <g class="train"><g><rect x="-13" y="-6" width="26" height="12" rx="3" fill="#07110d" stroke="#fff" stroke-width="1.5"/><circle cx="9" cy="0" r="2" fill="#ffe9a8"/></g></g>
+  <g class="train2"><g><rect x="-13" y="-6" width="26" height="12" rx="3" fill="#07110d" stroke="#fff" stroke-width="1.5"/><circle cx="9" cy="0" r="2" fill="#ffe9a8"/></g></g>
   <g class="ship"><g transform="rotate(-32.4)"><path d="M-18 -7h28l10 7-10 7h-28z" fill="#1b241e" stroke="#fff" stroke-width="1.5"/><rect x="-12" y="-4" width="7" height="8" fill="#f58231"/><rect x="-3" y="-4" width="7" height="8" fill="#b9f55c"/></g></g>
   <g><rect x="96" y="70" width="44" height="34" rx="3" fill="#1b241e" stroke="#fff" stroke-width="2"/><path d="M100 70l8-10v10l8-10v10l8-10v10" fill="#1b241e" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="128" y="52" width="7" height="18" fill="#1b241e" stroke="#fff" stroke-width="2"/></g>
   <g fill="#f1ecdd" stroke="#07110d" stroke-width="2"><path d="M294 132v-14l16-12 16 12v14z"/><path d="M174 248v-14l16-12 16 12v14z"/></g>
@@ -283,7 +283,7 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
   <g font-family="DM Sans,system-ui,sans-serif" font-weight="700" font-size="15" text-anchor="middle"><g class="coin"><text x="310" y="92" fill="#fff" stroke="#07110d" stroke-width="3" paint-order="stroke">+4,000</text></g><g class="coin" style="animation-delay:1.300s"><text x="190" y="212" fill="#fff" stroke="#07110d" stroke-width="3" paint-order="stroke">+4,000</text></g><g class="coin" style="animation-delay:.600s"><text x="560" y="56" fill="#b9f55c" stroke="#07110d" stroke-width="3" paint-order="stroke">×1.5</text></g></g>
   <g font-family="Barlow Condensed,system-ui,sans-serif" font-weight="800" font-size="17" fill="#07110d" letter-spacing=".06em"><text x="92" y="50">FACTORY</text><text x="214" y="262">TOWN</text><text x="334" y="134">TOWN</text><text x="318" y="242">PORT</text></g>
   <text x="566" y="124" font-family="Barlow Condensed,system-ui,sans-serif" font-weight="800" font-size="17" fill="#fff" text-anchor="middle" letter-spacing=".06em">THEIR PORT</text>
- </svg><figcaption>A factory lays rail to every town and port inside its area. Trains pay at each stop. Trade ships pay only when they dock at a different port, and another nation's port pays three times what your own does.</figcaption></figure>
+ </svg><figcaption>A factory lays rail to every town and port inside its area, always in straight legs with square corners. Trains pay at each stop. Trade ships pay only when they dock at a different port, and another nation's port pays three times what your own does.</figcaption></figure>
  <div class="ledger"><h3>Where gold comes from</h3>
   <dl><dt>Land you hold<small>every second, plus 0.3 for each tile</small></dt><dd>150</dd>
   <dt>A train reaching a stop<small>cities level up and pay more</small></dt><dd>4,000</dd>
@@ -347,6 +347,11 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
 
 <footer><span>Moneyfront · Prototype · Play money only</span><a href="/math">Game math</a><a href="/fair">Provably fair</a><a href="/hideout">Hideout</a><a href="/terms">Terms</a></footer>
 
+<script src="/config.js"></script>
+<script>
+// Steam edition: no SOL, no wallet, no bounty talk.
+if(window.MF_EDITION==='steam'){document.querySelectorAll('.nav .acts .pill,.nav .tag').forEach(e=>e.remove());const f=document.querySelector('.future');if(f)f.closest('section').remove();const l=document.querySelector('.lead');if(l)l.textContent='Claim land, grow your army and outlast every rival. AI nations never attack you: conquer them for the gold that pays for cities, ports and missiles. Win matches to earn Credits and unlock skins for your nation.';const e=document.querySelector('.eyebrow');if(e)e.textContent='Territory · Strategy · Conquest';document.querySelectorAll('footer a[href="/terms"]').forEach(a=>a.remove());const fs=document.querySelector('footer span');if(fs)fs.textContent='Moneyfront';const fn=document.querySelector('.ledger .fine');if(fn)fn.textContent='Gold is match money. It resets every match.'}
+</script>
 <script>
 // Hero background: clean terrain map computed at screen resolution
 (function(){

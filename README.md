@@ -44,6 +44,21 @@ No money is handled anywhere in this code. Matches are free.
 - `/fair` checks the secret against the lock in the browser. `npm run verify -- https://your-server/api/match/CODE` replays the whole match and compares the final state.
 - Records live in memory (newest 200) and are lost on restart. Store them in a database before real money is involved.
 
+## Two editions: web and Steam
+
+One codebase, one switch. `public/config.js` sets `MF_EDITION` to `'web'` or `'steam'`.
+
+- **web**: SOL is the premium currency in the Hideout; wallet and deposit pages exist (all prototype, no real money moves).
+- **steam**: no SOL, no wallet, no deposit or sign-in pages, no bounty copy. Cosmetics, bundles and the pass cost Credits only, earned from matches and the hideout.
+
+```
+node tools/build-steam.js https://your-multiplayer-server   # writes dist-steam/
+cd steam && npm install && npm start                         # opens it as a desktop app (Electron)
+```
+
+The desktop wrapper in `steam/` has not been run or packaged yet, and is not wired to Steamworks (needs a Steam app id).
+Every game feature added to `public/` reaches the Steam edition on the next build.
+
 ## Deploy
 
 Multiplayer needs a server that stays running and accepts WebSockets. **Vercel cannot run it**

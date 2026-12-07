@@ -39,7 +39,7 @@ body = r"""
 </section>
 <div class="two">
  <section class="card"><h3>Replay it yourself</h3><p class="mut" style="margin:0;font-size:16px;line-height:1.5">The seed check above runs here in your browser. The full replay needs the game's rules, so it runs from the project's code: this command re-runs the whole match from its record and compares the final map, armies and gold.</p><pre class="cmd" id="cmd">node tools/verify.js https://YOUR-SERVER/api/match/CODE</pre></section>
- <section class="card"><h3>What this does not cover</h3><ul><li>Single-player matches run in your own browser and are not recorded.</li><li>The record proves the server followed the rules. It does not stop players teaming up outside the game.</li><li>Records are kept for the newest 200 matches and are lost when the server restarts.</li><li>No real money is involved in any match today.</li></ul></section>
+ <section class="card"><h3>What this does not cover</h3><ul><li>Single-player matches run in your own browser and are not recorded.</li><li>The record proves the server followed the rules. It does not stop players teaming up outside the game.</li><li>Records are kept for the newest 200 matches and are lost when the server restarts.</li><li>No real money is involved in any match.</li></ul></section>
 </div>
 """
 script = r"""
@@ -67,5 +67,5 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();check($('#code').value)
 $('#recent').addEventListener('click',e=>{const b=e.target.closest('button');if(b)check(b.dataset.c)});
 {const m=new URLSearchParams(location.search).get('match');if(m)check(m)}
 """
-page('moneyfront-fair.html', 'Provably fair', '', body, script, css, pre='<script src="/config.js"></script>')
+page('moneyfront-fair.html', 'Provably fair', '', body, script, css)
 print('fair ok')

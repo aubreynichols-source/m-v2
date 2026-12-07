@@ -6,3 +6,5 @@ tools/pages/build/
 *.log
 .DS_Store
 Thumbs.db
+dist-steam/
+steam/node_modules/

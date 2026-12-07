@@ -85,9 +85,12 @@ def page(fname, title, active, body, script='', css='', pre=''):
 </div></header>
 <main>{body}</main>
 <footer class="foot"><div class="foot-in"><div><a href="/terms">Terms</a><a href="/terms#fair">Fair play</a><a href="/terms#faq">FAQ</a><a href="/math">Game math</a><a href="/fair">Provably fair</a><a href="/settings">Settings</a></div><div>Moneyfront prototype · devnet only · not yet accepting real funds</div></div></footer>
+<script src="/config.js"></script>
 {pre}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+// Steam edition: no SOL, no wallet pages. Only the game, the map maker and the hideout.
+if(window.MF_EDITION==='steam'){{document.documentElement.classList.add('steam');$$('.nav a').forEach(a=>{{if(!['/game','/create','/hideout'].includes(a.getAttribute('href')))a.remove()}});const b=$('.bal');if(b)b.remove();const f=$('.foot-in');if(f)f.innerHTML='<div><a href="/math">Game math</a><a href="/fair">Provably fair</a></div><div>Moneyfront</div>'}}
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'k':String(Math.round(n));
 const sol=n=>(Math.round(n*1000)/1000).toLocaleString('en',{{minimumFractionDigits:2,maximumFractionDigits:3}})+' SOL';
 try{{const b=parseFloat(localStorage.getItem('mf_bal'));if(b>=0)document.querySelector('.bal').textContent=sol(b)}}catch(_){{}}

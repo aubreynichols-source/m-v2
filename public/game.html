@@ -613,15 +613,22 @@ function lineTiles(a,b){const out=[];const n=Math.max(Math.abs(b.x-a.x),Math.abs
 // ---- Rail lines: each factory grows lines across its owner's land; towns can only sit on a line ----
 const RAIL_R=70,RAIL_BRIDGE=6;
 let lines=[],lineAt=new Map();
-// Rail: every factory covers a circle of RAIL_R tiles. Any town or port of the same nation inside a circle gets its own dead-straight line to the nearest factory.
-function lineTiles(a,b){const T=[],x0=a%W,y0=(a/W)|0,x1=b%W,y1=(b/W)|0,n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++){const f=n?i/n:0;T.push(Math.round(y0+(y1-y0)*f)*W+Math.round(x0+(x1-x0)*f))}return T}
+// Rail: every factory covers a circle of RAIL_R tiles. Any town or port of the same nation inside a circle gets its own right-angled line to the nearest factory.
+// Rail runs only along the grid: one straight leg, a 90-degree corner, then a second straight leg.
+// hFirst picks which leg comes first (across, then up/down, or the other way round).
+function lineTiles(a,b,hFirst){const T=[],x1=b%W,y1=(b/W)|0;let x=a%W,y=(a/W)|0;T.push(y*W+x);
+ const goX=()=>{while(x!==x1){x+=x<x1?1:-1;T.push(y*W+x)}},goY=()=>{while(y!==y1){y+=y<y1?1:-1;T.push(y*W+x)}};
+ if(hFirst){goX();goY()}else{goY();goX()}return T}
+// the two possible right-angle routes, longer leg first; returns the first one that stays on the nation's land
+function railRoute(id,a,b){const h=Math.abs(b%W-a%W)>=Math.abs(((b/W)|0)-((a/W)|0));for(const f of[h,!h]){const T=lineTiles(a,b,f);if(railOK(T,id))return T}return null}
+function railCorner(T){const n=T.length-1;if(n<2)return n;const d=T[1]-T[0];for(let i=1;i<n;i++)if(T[i+1]-T[i]!==d)return i;return n}
 function railOK(T,id){let wet=0;for(const k of T){const o=owner[k];if(o===id)continue;if(o===WATER){if(++wet>RAIL_BRIDGE)return false}else return false}return true}
 function factoryFor(id,tile,skip){
- // nearest factory of this nation whose area covers the tile and that a straight track can reach; returns {f,T} or null
+ // nearest factory of this nation whose area covers the tile and that a right-angled track can reach; returns {f,T} or null
  const x=tile%W,y=(tile/W)|0,c=[];
  for(const f of units)if(f.type==='factory'&&f.owner===id&&f!==skip){const d=(f.x-x)**2+(f.y-y)**2;if(d<=RAIL_R*RAIL_R&&d>0)c.push({f,d})}
  c.sort((a,b)=>a.d-b.d);
- for(const o of c){const T=lineTiles(o.f.tile,tile);if(railOK(T,id))return{f:o.f,T}}
+ for(const o of c){const T=railRoute(id,o.f.tile,tile);if(T)return{f:o.f,T}}
  return null;
 }
 function relink(){
@@ -766,10 +773,10 @@ function stepWarships(s){
  warships=warships.filter(w=>P[w.owner].alive);
  if(warships.length)dirty=true;
 }
-function railPath(T,tx,ty){cx.beginPath();cx.moveTo(tx(T[0]),ty(T[0]));cx.lineTo(tx(T[T.length-1]),ty(T[T.length-1]))}
+function railPath(T,tx,ty){const c=railCorner(T),n=T.length-1;cx.beginPath();cx.moveTo(tx(T[0]),ty(T[0]));cx.lineTo(tx(T[c]),ty(T[c]));if(c<n)cx.lineTo(tx(T[n]),ty(T[n]))}
 function drawRails(sc,ox,oy){
  const X=x=>(x+.5)*sc+ox,Y=y=>(y+.5)*sc+oy;
- cx.save();cx.lineCap='butt';cx.lineJoin='round';
+ cx.save();cx.lineCap='butt';cx.lineJoin='miter';
  const tx=t=>X(t%W),ty=t=>Y((t/W)|0),near=sc>=1.6;
  for(const L of lines){
   const T=L.tiles;if(T.length<2)continue;
@@ -782,7 +789,7 @@ function drawRails(sc,ox,oy){
  }
  // trains: a locomotive in the owner's colour pulling gold wagons, each car following the curve of the track
  const z=Math.max(.9,Math.min(1.7,sc*.42)),gap=11*z/Math.max(.5,sc)*.8;
- const at=(T,pos)=>{const n=T.length-1,f=Math.max(0,Math.min(1,pos/n)),a=T[0],b=T[n];return[tx(a)+(tx(b)-tx(a))*f,ty(a)+(ty(b)-ty(a))*f,Math.atan2(ty(b)-ty(a),tx(b)-tx(a))]};
+ const at=(T,pos)=>{const n=T.length-1,q=Math.max(0,Math.min(n,pos)),k=Math.min(n-1,Math.floor(q)),f=q-k,a=T[k],b=T[k+1];return[tx(a)+(tx(b)-tx(a))*f,ty(a)+(ty(b)-ty(a))*f,Math.atan2(ty(b)-ty(a),tx(b)-tx(a))]};
  for(const t of trains){
   const T=t.L.tiles;if(T.length<2)continue;const col=PAL[t.owner];
   for(let c=2;c>=0;c--){const pos=t.pos-c*gap;if(pos<0)continue;const[x,y,ang]=at(T,pos);cx.save();cx.translate(x,y);cx.rotate(ang);cx.scale(z,z);
@@ -1278,7 +1285,7 @@ function drawMilitary(now,sc,ox,oy){
   cx.lineWidth=2;cx.setLineDash([6,5]);
   if(mode==='missile'){cx.strokeStyle='rgba(255,90,70,.95)';cx.fillStyle='rgba(255,90,70,.15)';cx.beginPath();cx.arc(hx,hy,MISSILE_R*sc,0,7);cx.fill();cx.stroke()}
   if(mode==='interceptor'){cx.strokeStyle='rgba(120,220,255,.9)';cx.fillStyle='rgba(120,220,255,.08)';cx.beginPath();cx.arc(hx,hy,INTERCEPT_R*sc,0,7);cx.fill();cx.stroke()}
-  if(mode==='factory'){cx.strokeStyle='rgba(235,225,200,.7)';cx.fillStyle='rgba(235,225,200,.05)';cx.beginPath();cx.arc(hx,hy,RAIL_R*sc,0,7);cx.fill();cx.stroke();if(hoverTile>=0&&owner[hoverTile]===0){cx.save();cx.setLineDash([6,5]);cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=2;for(const u of units){if(u.owner!==0||(u.type!=='town'&&u.type!=='port')||linked(u))continue;if((u.x-hoverTile%W)**2+(u.y-((hoverTile/W)|0))**2>RAIL_R*RAIL_R)continue;if(!railOK(lineTiles(hoverTile,u.tile),0))continue;cx.beginPath();cx.moveTo(hx,hy);cx.lineTo(X(u.x),Y(u.y));cx.stroke()}cx.restore()}}
+  if(mode==='factory'){cx.strokeStyle='rgba(235,225,200,.7)';cx.fillStyle='rgba(235,225,200,.05)';cx.beginPath();cx.arc(hx,hy,RAIL_R*sc,0,7);cx.fill();cx.stroke();if(hoverTile>=0&&owner[hoverTile]===0){cx.save();cx.setLineDash([6,5]);cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=2;for(const u of units){if(u.owner!==0||(u.type!=='town'&&u.type!=='port')||linked(u))continue;if((u.x-hoverTile%W)**2+(u.y-((hoverTile/W)|0))**2>RAIL_R*RAIL_R)continue;const RT=railRoute(0,hoverTile,u.tile);if(!RT)continue;const ck=RT[railCorner(RT)];cx.beginPath();cx.moveTo(hx,hy);cx.lineTo(X(ck%W),Y((ck/W)|0));cx.lineTo(X(u.x),Y(u.y));cx.stroke()}cx.restore()}}
   if(mode&&mode!=='missile'&&mode!=='boat'&&mode!=='warship'&&COST[mode]){
    // ghost of the building where it would land, green if it can go there, red with the reason if not
    let k=hoverTile;if(COASTAL[mode]&&owner[k]===0){const c=snapCoast(P[0],k);if(c>=0)k=c}
@@ -1299,7 +1306,7 @@ function drawMilitary(now,sc,ox,oy){
    else lbl='Open land';
    cx.setLineDash([]);cx.font='700 12px DM Sans,system-ui,sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.75)';cx.fillStyle=bad?'#ffb3a8':'#fff';let ly=hy-MISSILE_R*sc-10;if(ly<90)ly=hy+MISSILE_R*sc+20;cx.strokeText(lbl,hx,ly);cx.fillText(lbl,hx,ly);cx.setLineDash([6,5]);
   }
-  if(mode==='town'||mode==='port'){cx.save();cx.setLineDash([5,6]);cx.lineWidth=1.5;cx.strokeStyle='rgba(235,225,200,.5)';for(const u of units)if(u.owner===0&&u.type==='factory'){cx.beginPath();cx.arc(X(u.x),Y(u.y),RAIL_R*sc,0,7);cx.stroke()}if(hoverTile>=0&&owner[hoverTile]===0){let ht=hoverTile;if(mode==='port'){const k=snapCoast(P[0],ht);if(k>=0)ht=k}const r=factoryFor(0,ht);if(r){cx.setLineDash([]);cx.strokeStyle='rgba(10,14,12,.55)';cx.lineWidth=5;cx.beginPath();cx.moveTo(X(r.f.x),Y(r.f.y));cx.lineTo(X(ht%W),Y((ht/W)|0));cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2.5;cx.stroke()}}cx.restore()}
+  if(mode==='town'||mode==='port'){cx.save();cx.setLineDash([5,6]);cx.lineWidth=1.5;cx.strokeStyle='rgba(235,225,200,.5)';for(const u of units)if(u.owner===0&&u.type==='factory'){cx.beginPath();cx.arc(X(u.x),Y(u.y),RAIL_R*sc,0,7);cx.stroke()}if(hoverTile>=0&&owner[hoverTile]===0){let ht=hoverTile;if(mode==='port'){const k=snapCoast(P[0],ht);if(k>=0)ht=k}const r=factoryFor(0,ht);if(r){cx.setLineDash([]);cx.strokeStyle='rgba(10,14,12,.55)';cx.lineWidth=5;const ck=r.T[railCorner(r.T)];cx.lineJoin='miter';cx.beginPath();cx.moveTo(X(r.f.x),Y(r.f.y));cx.lineTo(X(ck%W),Y((ck/W)|0));cx.lineTo(X(ht%W),Y((ht/W)|0));cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2.5;cx.stroke()}}cx.restore()}
   cx.setLineDash([]);
  }
  if(mode==='interceptor'||mode==='missile'){

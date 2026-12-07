@@ -6,7 +6,8 @@
     "start": "node server.js",
     "dev": "MF_DEV=1 node server.js",
     "loadtest": "node tools/loadtest.js",
-    "verify": "node tools/verify.js"
+    "verify": "node tools/verify.js",
+    "build:steam": "node tools/build-steam.js"
   },
   "dependencies": {
     "express": "^4.18.2",
