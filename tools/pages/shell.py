@@ -1,6 +1,5 @@
 # Shared shell for Moneyfront site pages. Each page is self-contained HTML (artifact-safe).
-import os
-OUT = os.environ.get('MF_OUT', os.path.join(os.path.dirname(__file__), 'build')) + '/'
+OUT = '/mnt/user-data/outputs/'
 
 NAV = [('Play', '/game'), ('Lobby', '/lobby'), ('Leaderboard', '/leaderboard'), ('Create', '/create'), ('Hideout', '/hideout'), ('Profile', '/profile')]
 
@@ -85,7 +84,7 @@ def page(fname, title, active, body, script='', css='', pre=''):
 <a class="bal" href="/profile" title="Your Moneyfront balance">0.00 SOL</a>
 </div></header>
 <main>{body}</main>
-<footer class="foot"><div class="foot-in"><div><a href="/terms">Terms</a><a href="/terms#fair">Fair play</a><a href="/terms#faq">FAQ</a><a href="/math">Game math</a><a href="/settings">Settings</a></div><div>Moneyfront prototype · devnet only · not yet accepting real funds</div></div></footer>
+<footer class="foot"><div class="foot-in"><div><a href="/terms">Terms</a><a href="/terms#fair">Fair play</a><a href="/terms#faq">FAQ</a><a href="/math">Game math</a><a href="/fair">Provably fair</a><a href="/settings">Settings</a></div><div>Moneyfront prototype · devnet only · not yet accepting real funds</div></div></footer>
 {pre}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -96,6 +95,5 @@ try{{const b=parseFloat(localStorage.getItem('mf_bal'));if(b>=0)document.querySe
 try{{const on=document.querySelector('.nav a.on');if(on&&innerWidth<=760){{const n=document.querySelector('.nav');n.scrollLeft=Math.max(0,on.offsetLeft-n.clientWidth/2+on.offsetWidth/2)}}}}catch(_){{}}
 </script>
 </body></html>'''
-    os.makedirs(OUT, exist_ok=True)
     open(OUT + fname, 'w').write(html)
     return OUT + fname

@@ -29,7 +29,8 @@ function makeStub() {
   return stub;
 }
 
-function createSim() {
+// seedHex (64 hex chars) drives every random number in the match, so a match can be replayed exactly.
+function createSim(seedHex) {
   const stub = makeStub();
   const sandbox = {
     console, URLSearchParams, performance,
@@ -45,6 +46,10 @@ function createSim() {
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
   const ctx = vm.createContext(sandbox);
+  if (seedHex) {
+    const w = [0, 8, 16, 24].map(i => parseInt(seedHex.slice(i, i + 8), 16) >>> 0);
+    vm.runInContext(`(function(a,b,c,d){Math.random=function(){a|=0;b|=0;c|=0;d|=0;var t=(a+b|0)+d|0;d=d+1|0;a=b^b>>>9;b=c+(c<<3)|0;c=c<<21|c>>>11;c=c+t|0;return(t>>>0)/4294967296}})(${w[0]},${w[1]},${w[2]},${w[3]})`, ctx);
+  }
   script.runInContext(ctx);
   return sandbox.MPX;
 }

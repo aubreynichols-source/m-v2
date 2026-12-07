@@ -36,6 +36,14 @@ about 47 KB/s of updates per player before compression.
 
 No money is handled anywhere in this code. Matches are free.
 
+## Provably fair
+
+- When a lobby opens the server picks a secret seed and shows its SHA-256 hash (the "fairness lock").
+- Each browser adds its own seed. Match seed = SHA-256(server secret + ":" + player seeds). It picks the map and seeds every random roll in the match.
+- At the end the server publishes the secret and the full command log at `/api/match/CODE`.
+- `/fair` checks the secret against the lock in the browser. `npm run verify -- https://your-server/api/match/CODE` replays the whole match and compares the final state.
+- Records live in memory (newest 200) and are lost on restart. Store them in a database before real money is involved.
+
 ## Deploy
 
 Multiplayer needs a server that stays running and accepts WebSockets. **Vercel cannot run it**

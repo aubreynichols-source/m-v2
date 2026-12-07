@@ -101,15 +101,41 @@ function priceOf(cat,id){const it=itemOf(cat,id);if(!it||it.price==null)return n
 function bundleBase(b){let s=0;for(const[c,i]of b.items)if(!isOwned(c,i))s+=itemOf(c,i).price;return s}
 function bundlePrice(b){return Math.round(bundleBase(b)*(1-b.off)*100)/100}
 function bundleFull(b){return b.items.reduce((a,[c,i])=>a+itemOf(c,i).price,0)}
-function buy(kind,cat,id){// returns '' on success or a reason
+// ---- Credits: the earned currency. Made by your hideout and by playing matches; never bought. ----
+// SOL is the premium currency. Cheaper cosmetics can be bought with either; the rest are SOL only.
+const CR_PER_SOL=50000,CR_MAX_SOL=.05;
+function crGet(){return Math.max(0,Math.floor(+lsGet('mf_cr','0')||0))}
+function crSet(v){lsSet('mf_cr',String(Math.max(0,Math.floor(v))))}
+function crPrice(cat,id){const it=itemOf(cat,id);if(!it||!it.price||it.price>CR_MAX_SOL)return null;return Math.round(priceOf(cat,id)*CR_PER_SOL/50)*50}
+const FARM={
+ mint:{name:'Mint',what:'Mints Credits around the clock, even while you are away.',max:10,val:[0,20,32,46,62,80,100,125,155,190,230],unit:l=>FARM.mint.val[l]+' / hour',cost:l=>Math.round(300*Math.pow(1.7,l-1)/50)*50},
+ vault:{name:'Vault',what:'Holds what the Mint makes until you collect. When it is full, the Mint stops.',max:10,val:[0,8,10,12,16,20,24,30,36,42,48],unit:l=>FARM.vault.val[l]+' hours of output',cost:l=>Math.round(200*Math.pow(1.6,l-1)/50)*50},
+ relay:{name:'Relay',what:'Pays Credits for every match you finish. Each level adds 10%.',max:10,val:[0,0,10,20,30,40,50,60,70,80,90],unit:l=>'+'+FARM.relay.val[l]+'% match Credits',cost:l=>Math.round(250*Math.pow(1.65,l-1)/50)*50},
+};
+const BOOST={price:.05,hours:24,mult:2};
+function farmLoad(){let f=null;try{f=JSON.parse(lsGet('mf_farm','null'))}catch(_){}
+ if(!f||typeof f!=='object'){f={mint:1,vault:1,relay:1,last:Date.now(),boost:0};lsSet('mf_farm',JSON.stringify(f))}
+ for(const k in FARM)f[k]=Math.max(1,Math.min(FARM[k].max,f[k]|0));f.last=Math.min(Date.now(),+f.last||Date.now());f.boost=+f.boost||0;return f}
+function farmSave(f){lsSet('mf_farm',JSON.stringify(f))}
+function farmRate(f){return FARM.mint.val[f.mint]}
+function farmCap(f){return FARM.mint.val[f.mint]*FARM.vault.val[f.vault]}
+function farmPending(f,now){now=now||Date.now();const h=Math.max(0,now-f.last)/36e5,bh=Math.max(0,Math.min(now,f.boost)-f.last)/36e5;return Math.min(farmCap(f),Math.floor(farmRate(f)*(h+bh*(BOOST.mult-1))))}
+function farmCollect(){const f=farmLoad(),n=farmPending(f);if(n<1)return 0;crSet(crGet()+n);f.last=Date.now();farmSave(f);return n}
+function farmUpgrade(k){const f=farmLoad(),m=FARM[k];if(!m)return'Unknown room.';if(f[k]>=m.max)return m.name+' is at its top level.';const c=m.cost(f[k]),have=crGet();if(have<c)return'You need '+c.toLocaleString()+' Credits and have '+have.toLocaleString()+'.';
+ const pend=farmPending(f);crSet(have-c+pend);f.last=Date.now();f[k]++;farmSave(f);return''}
+function farmBoost(){const f=farmLoad(),bal=balGet();if(f.boost>Date.now())return'A boost is already running.';if(bal+1e-9<BOOST.price)return'Not enough SOL: a boost costs '+BOOST.price+' SOL.';
+ const pend=farmPending(f);crSet(crGet()+pend);f.last=Date.now();f.boost=Date.now()+BOOST.hours*36e5;farmSave(f);balSet(bal-BOOST.price);return''}
+function matchCredits(xp){const f=farmLoad();return Math.round(xp*.5*(1+FARM.relay.val[f.relay]/100))}
+function buy(kind,cat,id,cur){// returns '' on success or a reason. cur 'cr' pays with Credits (items only)
  let cost,give;
  if(kind==='item'){if(isOwned(cat,id))return 'You already own this.';cost=priceOf(cat,id);if(cost==null)return 'Season pass reward: not for sale.';give=()=>ownAdd(cat,id)}
  else if(kind==='bundle'){const b=BUNDLES.find(x=>x.id===id);if(!b)return 'Unknown bundle.';cost=bundlePrice(b);if(cost<=0)return 'You already own everything in this bundle.';give=()=>{for(const[c,i]of b.items)ownAdd(c,i)}}
  else if(kind==='pass'){if(passPremium())return 'You already have the premium pass.';cost=PASS.price;give=()=>{const o=ownLoad();o.pass=PASS.season;lsSet('mf_owned',JSON.stringify(o))}}
  else return 'Unknown purchase.';
- const bal=balGet();if(bal+1e-9<cost)return 'Not enough SOL: you need '+cost+' SOL and have '+bal+'.';
- balSet(bal-cost);give();
- let log=[];try{log=JSON.parse(lsGet('mf_purchases','[]'))}catch(_){}log.unshift({kind,cat,id,cost,t:Date.now()});lsSet('mf_purchases',JSON.stringify(log.slice(0,100)));
+ if(cur==='cr'){const c=kind==='item'?crPrice(cat,id):null;if(c==null)return 'This one is SOL only.';const have=crGet();if(have<c)return 'Not enough Credits: you need '+c.toLocaleString()+' and have '+have.toLocaleString()+'.';crSet(have-c);cost=c}
+ else{const bal=balGet();if(bal+1e-9<cost)return 'Not enough SOL: you need '+cost+' SOL and have '+bal+'.';balSet(bal-cost)}
+ give();
+ let log=[];try{log=JSON.parse(lsGet('mf_purchases','[]'))}catch(_){}log.unshift({kind,cat,id,cost,cur:cur==='cr'?'cr':'sol',t:Date.now()});lsSet('mf_purchases',JSON.stringify(log.slice(0,100)));
  return '';
 }
 function skinLoad(){let e={};try{e=JSON.parse(localStorage.getItem('mf_equip')||'{}')}catch(_){}for(const[k]of SKIN_CATS)if(!SKINS[k].some(s=>s.id===e[k])||!isOwned(k,e[k]))e[k]='classic';return e}

@@ -98,6 +98,10 @@ globalThis.MPX={
  full(){return{map:curMap.id,n:MPX_n,t:g.t,terr:MPX_rle(terr),owner:MPX_rle(owner),P:P.map((p,k)=>({name:p.name,grey:p.grey?1:0,col:PAL[k]})),snap:MPX_snap(true)}},
  over:()=>MPX_over,
  results(){return P.filter(p=>p.placed&&!p.grey).map(p=>({id:p.id,name:p.name,tiles:p.tiles,alive:p.alive,share:p.tiles/landTotal})).sort((a,b)=>b.tiles-a.tiles)},
+ // fingerprint of the whole match state: land, armies, gold and buildings
+ hash(){let h1=0x811c9dc5,h2=0x1b873593;const mix=v=>{h1=Math.imul(h1^(v&0xffff),16777619)>>>0;h2=Math.imul(h2^(v>>>16^v),0x85ebca6b)>>>0};
+  for(let i=0;i<owner.length;i++)mix(owner[i]+i*31);for(const p of P){mix(Math.round(p.troops));mix(Math.round(p.gold));mix(p.alive?1:0)}for(const u of units)mix(u.tile*7+u.owner);mix(g.t);
+  return('0000000'+h1.toString(16)).slice(-8)+('0000000'+h2.toString(16)).slice(-8)},
  devGold(pid,n){if(P[pid])P[pid].gold+=n},
  stats:()=>({t:g.t,alive:P.filter(p=>p.alive&&!p.grey).length,units:units.length,attacks:attacks.length}),
 };
