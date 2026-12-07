@@ -65,7 +65,9 @@ foot{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 """
 
-GATE = open(__import__('os').path.join(__import__('os').path.dirname(__file__),'gate.html')).read()
+# PIN screen: off for now (turn back on with GATE_ON = True, or node tools/pin-gate.js on)
+GATE_ON = False
+GATE = open(__import__('os').path.join(__import__('os').path.dirname(__file__),'gate.html')).read() if GATE_ON else '<meta name="robots" content="noindex,nofollow">'
 FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">'
 
 def page(fname, title, active, body, script='', css='', pre=''):

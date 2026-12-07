@@ -13,9 +13,14 @@ const path = require('path');
 const { Server } = require('socket.io');
 const crypto = require('crypto');
 const { createSim } = require('./server/sim');
+const { openStore } = require('./server/store');
+const { makeApi, makePrivy } = require('./server/api');
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 
 const PORT = process.env.PORT || 3000;
+// Where the SQLite file lives. On Render's free plan this disk is wiped on every deploy; attach a persistent disk and point DATA_DIR at it to keep accounts.
+const DATA_FILE = process.env.DATA_FILE || require('path').join(process.env.DATA_DIR || require('path').join(__dirname, 'data'), 'frontline.db');
+const ALLOW_TEST_SOL = process.env.ALLOW_TEST_SOL === '1';      // testing phase only: lets web players add pretend SOL
 const ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean); // empty = same origin only
 const MAX_PLAYERS = +process.env.MAX_PLAYERS || 20;
 const MIN_PLAYERS = 2;
@@ -51,14 +56,33 @@ app.use((req, res, next) => {
 });
 app.get('/healthz', (req, res) => res.json({ ok: true, tickAvgMs: perf.ticks ? +(perf.ms / perf.ticks).toFixed(2) : 0, tickMaxMs: +perf.max.toFixed(1), rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.players.length, 0) }));
 // Finished matches, for the Provably fair page and tools/verify.js
-app.use('/api', (req, res, next) => { const o = req.headers.origin; if (o && ORIGINS.includes(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); } next(); });
-app.get('/api/matches', (req, res) => res.json([...records.values()].slice(-30).reverse().map(r => ({ code: r.code, ended: r.ended, map: r.map, players: r.names.length, ticks: r.ticks }))));
+app.use('/api', (req, res, next) => {
+  const o = req.headers.origin;
+  if (o && ORIGINS.includes(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST'); res.setHeader('Access-Control-Max-Age', '600'); }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+// per-address request limit for the API (sign-ups much tighter, so nobody can mint thousands of accounts)
+const hits = new Map();
+setInterval(() => { const t = Date.now(); for (const [k, v] of hits) if (t - v.t > 60000) hits.delete(k); }, 60000).unref();
+app.use('/api', (req, res, next) => {
+  const ip = (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+  const key = ip + (req.path.startsWith('/auth') ? ':auth' : ''), lim = req.path.startsWith('/auth') ? 10 : 120, t = Date.now();
+  let h = hits.get(key); if (!h || t - h.t > 60000) { h = { t, n: 0 }; hits.set(key, h); }
+  if (++h.n > lim) return res.status(429).json({ error: 'Too many requests. Wait a minute.' });
+  next();
+});
+const store = openStore(DATA_FILE);
+const accounts = makeApi({ store, allowTestSol: ALLOW_TEST_SOL, privy: makePrivy(process.env.PRIVY_APP_ID, process.env.PRIVY_VERIFICATION_KEY) });
+app.get('/api/matches', (req, res) => res.json(store.S.matchRecent.all().map(m => { const r = JSON.parse(m.rec); return { code: r.code, ended: r.ended, map: r.map, players: r.names.length, ticks: r.ticks }; })));
 app.get('/api/match/:code', (req, res) => {
-  const code = cleanCode(req.params.code), r = records.get(code), live = rooms.get(code);
+  const code = cleanCode(req.params.code), row = store.S.matchByCode.get(code), r = row ? JSON.parse(row.rec) : null, live = rooms.get(code);
   if (r) return res.json(r);
   if (live) return res.json({ code, commit: live.commit, live: true });   // seed stays secret until the match ends
   res.status(404).json({ error: 'No finished match with that code. Records are kept for the newest 200 matches and are lost when the server restarts.' });
 });
+app.use('/api', accounts.router);
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: 0 }));
 
 const server = http.createServer(app);
@@ -70,7 +94,6 @@ const io = new Server(server, {
 });
 
 const rooms = new Map();            // code -> room
-const records = new Map();          // code -> finished match record (kept in memory, newest 200)
 const byToken = new Map();          // token -> room (for reconnects)
 const socketsByIp = new Map();      // address -> open connections
 const roomsByIp = new Map();        // address -> lobbies it created that are still open
@@ -144,7 +167,8 @@ function startMatch(room) {
     const map = maps[parseInt(seed.slice(0, 8), 16) % maps.length];
     room.sim.setup(room.players.length, room.players.map(p => p.name), room.players.map(p => p.col), map);
     room.sim.setSkins(room.players.map(p => p.skin));
-    room.rec = { v: 1, code: room.code, started: Date.now(), commit: room.commit, clientSeeds, map, limitMs: MATCH_MINUTES * 60000,
+    const started = Date.now();
+    room.rec = { v: 1, id: room.code + '-' + started.toString(36), code: room.code, started, commit: room.commit, clientSeeds, map, limitMs: MATCH_MINUTES * 60000,
       names: room.players.map(p => p.name), cols: room.players.map(p => p.col), spawns: [], cmds: [] };
   } catch (e) {
     console.error('match failed to start', e);
@@ -191,8 +215,15 @@ function tickRoom(room) {
       broadcast(room, 's', sim.snap());
       // Reveal the secret seed and keep the full record so anyone can replay the match.
       Object.assign(room.rec, { serverSeed: room.serverSeed, ended: Date.now(), ticks: room.simTicks, hash: sim.hash(), leader: over.leader, results: sim.results() });
-      records.set(room.code, room.rec); while (records.size > 200) records.delete(records.keys().next().value);
+      try { store.S.matchPut.run(room.rec.id, room.code, room.rec.ended, JSON.stringify(room.rec)); } catch (e) { console.error('saving match record failed', e); }
       broadcast(room, 'over', { leader: over.leader, results: sim.results(), code: room.code });
+      // pay out to every seat that belongs to an account, worked out from the server's own result
+      const res = sim.results();
+      for (const p of room.players) {
+        if (!p.acct) continue;
+        const k = res.findIndex(r => r.id === p.pid); if (k < 0) continue;
+        try { const got = accounts.awardMatch(room.rec.id, p.acct, { share: res[k].share, won: over.leader === p.pid, rank: k + 1 }); if (got && p.sock) p.sock.emit('reward', got); } catch (e) { console.error('award failed', e); }
+      }
       console.log(`[${room.code}] match over`, JSON.stringify(sim.results().slice(0, 3)));
       setTimeout(() => destroyRoom(room), 30000);
       return;
@@ -242,9 +273,10 @@ io.on('connection', sock => {
       room = [...rooms.values()].find(r => r.public && r.phase === 'lobby' && r.players.length < MAX_PLAYERS);
       if (!room) { if (rooms.size >= MAX_ROOMS || (roomsByIp.get(ip) || 0) >= MAX_ROOMS_PER_IP) { sock.emit('busy', 'The server is full right now. Try again in a minute.'); return; } room = makeRoom(newCode(), true, ip); }
     }
-    me = { token, sock, name: '', col: '', pid: -1, seed: cleanSeed(data.seed), skin: cleanSkin(data.skin) };
+    const lo = accounts.loadoutFor(String(data.acct || ''));   // signed-in players wear what their account owns; guests without one wear the defaults
+    me = { token, sock, name: '', col: '', pid: -1, seed: cleanSeed(data.seed), skin: lo ? cleanSkin(lo.skin) : cleanSkin(null), acct: lo ? lo.id : null };
     me.name = uniqueName(room, cleanName(data.name), me);
-    me.col = pickCol(room, cleanCol(data.col), me);
+    me.col = pickCol(room, lo ? cleanCol(lo.color) : '', me);
     room.players.push(me); byToken.set(token, room);
     updateCountdown(room); sendLobby(room);
   });

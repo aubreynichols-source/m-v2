@@ -1,42 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!--mf-gate--><meta name="robots" content="noindex,nofollow">
-<style>html.mf-locked body>*:not(#mfGate){display:none!important}html.mf-locked body{overflow:hidden}
-#mfGate{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 30%,#13241a,#07110d 70%);font-family:'DM Sans',system-ui,sans-serif;color:#edf1e6}
-#mfGate form{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
-#mfGate .mk{width:56px;height:56px;background:#b9f55c;color:#07110d;display:grid;place-items:center;font:900 38px/1 'Barlow Condensed',system-ui,sans-serif;transform:skewX(-8deg)}
-#mfGate h1{margin:4px 0 0;font:800 28px/1 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.06em}
-#mfGate p{margin:0;color:#83958a;font-size:14px}
-#mfGate input{width:100%;padding:14px;border-radius:12px;border:1px solid #1f2f27;background:#0d1511;color:#edf1e6;font:700 24px/1 'JetBrains Mono',ui-monospace,monospace;text-align:center;letter-spacing:.4em}
-#mfGate input:focus{outline:2px solid #b9f55c;outline-offset:2px}
-#mfGate button{width:100%;padding:13px;border:0;border-radius:12px;background:#b9f55c;color:#07110d;font:800 15px 'DM Sans',system-ui,sans-serif;cursor:pointer}
-#mfGate .err{color:#ff8a7a;font-size:13px;min-height:18px}
-#mfGate form.shake{animation:mfShake .35s}@keyframes mfShake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
-</style>
-<script>
-// Private-preview PIN screen. Keeps casual visitors and scanners out; not real security (the PIN is in this file).
-(function(){
- var PIN='12345',KEY='mf_gate';
- try{if(window.self!==window.top||location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return}catch(e){return}
- try{if(localStorage.getItem(KEY)==='ok')return}catch(e){}
- var root=document.documentElement;root.classList.add('mf-locked');
- function show(){
-  var d=document.createElement('div');d.id='mfGate';
-  d.innerHTML='<form autocomplete="off"><div class="mk">M</div><h1>MONEYFRONT</h1><p>Private preview. Enter the PIN to continue.</p><input type="password" inputmode="numeric" maxlength="12" aria-label="PIN" autofocus><button type="submit">Enter</button><div class="err" role="alert"></div></form>';
-  document.body.appendChild(d);var f=d.querySelector('form'),i=d.querySelector('input'),er=d.querySelector('.err');i.focus();
-  f.addEventListener('submit',function(e){e.preventDefault();
-   if(i.value===PIN){try{localStorage.setItem(KEY,'ok')}catch(_){}d.remove();root.classList.remove('mf-locked');window.dispatchEvent(new Event('resize'))}
-   else{er.textContent='Wrong PIN.';i.value='';f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');i.focus()}});
- }
- if(document.body)show();else document.addEventListener('DOMContentLoaded',show);
-})();
-</script>
+<meta name="robots" content="noindex,nofollow">
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Moneyfront</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Oswald:wght@600&family=Rajdhani:wght@700&family=Chakra+Petch:wght@600&family=Bebas+Neue&family=Space+Grotesk:wght@600&family=Sora:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Rajdhani:wght@700&display=swap">
 <style>
 :root{--bg:#0a0f0c;--fg:#edf1e6;--mut:#7a8d82;--card:#111a15;--bd:#1e2e26;--gold:#b9f55c;--glow:rgba(185,245,92,.12);--ink:#07110d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0)}
 *{box-sizing:border-box;margin:0}
@@ -177,15 +147,12 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
 
 /* nav words: bigger, and a temporary font picker */
 .pill{white-space:nowrap}
-@media(max-width:1500px){.nav .tag{display:none}}@media(max-width:1180px){#fontBtn span{display:none}}
-.nav nav{gap:clamp(16px,2.2vw,30px);white-space:nowrap;font-size:var(--navsize,19px);font-weight:var(--navw,700);font-family:var(--navfont,'Barlow Condensed'),system-ui,sans-serif;letter-spacing:var(--navtrack,.07em);text-transform:var(--navcase,uppercase)}
+@media(max-width:1500px){.nav .tag{display:none}}
+.nav nav{gap:clamp(16px,2.2vw,30px);white-space:nowrap;font-size:19px;font-weight:700;font-family:'Rajdhani','Barlow Condensed',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
 .nav nav a{height:36px;border-bottom:2px solid transparent}.nav nav a:hover{border-bottom-color:var(--gold)}
-#fontBtn{border:1px dashed rgba(255,255,255,.35);color:#cfd8cc;border-radius:20px;padding:6px 12px;font:600 12px 'DM Sans',sans-serif;white-space:nowrap}
-#fontBtn:hover{border-color:var(--gold);color:var(--gold)}
-
 @media(max-width:1000px){.lands{grid-template-columns:repeat(2,minmax(0,1fr))}.shelf{grid-template-columns:repeat(4,minmax(0,1fr))}.eco,.maker,.headrow{grid-template-columns:minmax(0,1fr)}.headrow .sub{justify-self:start}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.fact:nth-child(2){border-right:0}.fact:nth-child(-n+2){border-bottom:1px solid var(--line)}}
 @media(max-width:760px){.band{padding:72px 16px}.frames{grid-template-columns:minmax(0,1fr)}.frame .n{font-size:64px}.hide{grid-template-columns:minmax(0,1fr);padding:26px 22px}.hide .vault{text-align:left}
- .nav{padding:10px 16px;grid-template-columns:1fr auto;row-gap:6px}.nav .tag{display:none}.nav nav{grid-column:1/-1;grid-row:2;justify-self:stretch;overflow-x:auto;gap:22px;font-size:17px;scrollbar-width:none;white-space:nowrap}.nav nav::-webkit-scrollbar{display:none}#fontBtn{display:none}
+ .nav{padding:10px 16px;grid-template-columns:1fr auto;row-gap:6px}.nav .tag{display:none}.nav nav{grid-column:1/-1;grid-row:2;justify-self:stretch;overflow-x:auto;gap:22px;font-size:17px;scrollbar-width:none;white-space:nowrap}.nav nav::-webkit-scrollbar{display:none}
  .hero{min-height:90vh;padding:130px 20px 60px}h1{font-size:clamp(44px,12vw,70px)}.stats-row{gap:24px}}
 @media(max-width:520px){.lands{grid-template-columns:minmax(0,1fr)}.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:minmax(0,1fr)}.fact{border-right:0;border-bottom:1px solid var(--line)}.fact:last-child{border-bottom:0}.frame .cap{grid-template-columns:minmax(0,1fr)}.frame .n{display:none}.steps li{grid-template-columns:44px minmax(0,1fr)}.steps li::before{font-size:48px}.ledger dd{font-size:22px}}
 @media(max-width:420px){.nav .brand b{display:none}}
@@ -204,7 +171,7 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
 <a href="/hideout">Hideout</a>
 <a href="/lobby">Lobby</a>
 </nav>
-<div class="acts"><button type="button" id="fontBtn" title="Temporary: click to try a different font for the menu words">Menu font</button><a href="/deposit" class="pill">Deposit</a><a href="/login" class="pill">Sign in</a></div>
+<div class="acts"><a href="/deposit" class="pill">Deposit</a><a href="/login" class="pill">Sign in</a></div>
 </div>
 
 <section class="hero">
@@ -506,13 +473,7 @@ function paint(id,O,extra){const cv=document.getElementById(id);if(!cv)return;co
 function all(){paint('fr1',S1,{ring:1});paint('fr2',S2);paint('fr3',S3,{war:1});paint('fr4',S4,{share:1})}
 all();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(all);
 })();
-// Temporary: try menu fonts. Tell Claude which one to keep and this button goes away.
-(function(){
-const F=[['Barlow Condensed','700','.07em','uppercase','19px'],['Oswald','600','.05em','uppercase','17px'],['Rajdhani','700','.06em','uppercase','19px'],['Chakra Petch','600','.03em','uppercase','16px'],['Bebas Neue','400','.08em','uppercase','21px'],['Space Grotesk','600','0','none','16px'],['Sora','600','0','none','16px']];
-const b=document.getElementById('fontBtn');if(!b)return;let i=0;try{i=Math.max(0,Math.min(F.length-1,+localStorage.getItem('mf_navfont')||0))}catch(_){}
-function set(){const f=F[i],r=document.documentElement.style;r.setProperty('--navfont',"'"+f[0]+"'");r.setProperty('--navw',f[1]);r.setProperty('--navtrack',f[2]);r.setProperty('--navcase',f[3]);r.setProperty('--navsize',f[4]);b.textContent='Menu font: '+f[0]+' ('+(i+1)+'/'+F.length+')'}
-b.addEventListener('click',()=>{i=(i+1)%F.length;try{localStorage.setItem('mf_navfont',i)}catch(_){}set()});set();
-})();
+
 </script>
 </body>
 </html>

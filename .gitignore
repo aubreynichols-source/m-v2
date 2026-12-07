@@ -9,3 +9,4 @@ Thumbs.db
 dist-steam/
 steam/node_modules/
 steam/release/
+data/
