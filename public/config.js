@@ -5,3 +5,6 @@
 // MF_EDITION: 'web' or 'steam'. 'steam' removes SOL, wallets and every money page; cosmetics cost Credits only.
 window.MF_SERVER = '';
 window.MF_EDITION = 'web';
+// MF_COMMUNITY: a Discord invite or waitlist link (must start with https://). When set, the front page and the
+//   end-of-match screen show a "Join the community" button. Leave empty to hide it.
+window.MF_COMMUNITY = '';

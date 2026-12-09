@@ -3,6 +3,7 @@
 <head>
 <meta name="robots" content="noindex,nofollow">
 
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Moneyfront</title>
@@ -147,6 +148,9 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
 
 /* nav words: bigger, and a temporary font picker */
 .pill{white-space:nowrap}
+@media(max-width:1440px) and (min-width:761px){.nav{gap:10px;padding-left:20px;padding-right:20px}.nav nav{font-size:16.5px;gap:18px;letter-spacing:.04em}}
+@media(max-width:1060px) and (min-width:761px){.nav .acts .pill:not(:last-child){display:none}}
+@media(max-width:1300px) and (min-width:761px){.nav .brand b{display:none}}
 @media(max-width:1500px){.nav .tag{display:none}}
 .nav nav{gap:clamp(16px,2.2vw,30px);white-space:nowrap;font-size:19px;font-weight:700;font-family:'Rajdhani','Barlow Condensed',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
 .nav nav a{height:36px;border-bottom:2px solid transparent}.nav nav a:hover{border-bottom-color:var(--gold)}
@@ -317,6 +321,7 @@ footer a{color:#b3c2b7}footer a:hover{color:var(--gold)}
 <footer><span>Moneyfront · Prototype · Play money only</span><a href="/math">Game math</a><a href="/fair">Provably fair</a><a href="/hideout">Hideout</a><a href="/terms">Terms</a></footer>
 
 <script src="/config.js"></script>
+<script>(function(){var u=window.MF_COMMUNITY||'';if(!/^https:\/\//.test(u))return;document.querySelectorAll('.hero-btns').forEach(function(b){var l=document.createElement('a');l.className='btn-play';l.href=u;l.target='_blank';l.rel='noopener';l.textContent='Join the community';l.style.cssText='background:#5865f2;color:#fff';var sec=b.querySelector('.btn-sec');b.insertBefore(l,sec)})})();</script>
 <script>
 // Steam edition: no SOL, no wallet, no bounty talk.
 if(window.MF_EDITION==='steam'){document.querySelectorAll('.nav .acts .pill,.nav .tag').forEach(e=>e.remove());const f=document.querySelector('.future');if(f)f.closest('section').remove();const l=document.querySelector('.lead');if(l)l.textContent='Claim land, grow your army and outlast every rival. AI nations never attack you: conquer them for the gold that pays for cities, ports and missiles. Win matches to earn Credits and unlock skins for your nation.';const e=document.querySelector('.eyebrow');if(e)e.textContent='Territory · Strategy · Conquest';document.querySelectorAll('footer a[href="/terms"]').forEach(a=>a.remove());const fs=document.querySelector('footer span');if(fs)fs.textContent='Moneyfront';const fn=document.querySelector('.ledger .fine');if(fn)fn.textContent='Gold is match money. It resets every match.'}

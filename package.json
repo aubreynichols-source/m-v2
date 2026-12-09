@@ -8,7 +8,8 @@
     "loadtest": "node tools/loadtest.js",
     "verify": "node tools/verify.js",
     "build:steam": "node tools/build-steam.js",
-    "check:cosmetics": "node tools/check-cosmetics.js"
+    "check:cosmetics": "node tools/check-cosmetics.js",
+    "test:api": "node tests/api.test.js"
   },
   "dependencies": {
     "express": "^4.18.2",

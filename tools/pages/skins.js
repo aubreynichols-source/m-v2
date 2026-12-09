@@ -187,3 +187,34 @@ function skinTrail(id,j,t){
 function skinBlast(id){return{classic:[255,140,50,255,230,160],plasma:[90,190,255,200,240,255],toxic:[120,255,90,220,255,180],void:[150,80,255,220,190,255],gold:[255,210,80,255,245,190],nova:[255,120,200,255,240,250]}[id]||[255,140,50,255,230,160]}
 // Hull paint. Ships always keep a deck band in the nation's own colour (drawn by the game), so nobody can hide whose ship it is.
 function skinHull(id){return{ivory:'#e8e2d0',stealth:'#8a97a1',gold:'#c9a227',crimson:'#8b1e2d'}[id]||null}
+
+// ---- Account sync. When the game server is reachable it owns all progress (Credits, SOL, items, hideout, XP);
+// this browser only keeps a copy for drawing. With no server (a preview, or the static site alone) progress stays on this device.
+const MF_SYNC={on:false,token:'',name:''};
+function mfBase(){let s='';try{s=localStorage.getItem('mf_server')||''}catch(_){}return(s||(typeof window!=='undefined'&&window.MF_SERVER)||'').replace(/\/$/,'')}
+function mfApply(st){if(!st)return;for(const k in st)lsSet(k,st[k]);try{dispatchEvent(new Event('mf-sync'))}catch(_){}}
+async function mfApi(path,body){const h={};if(body!==undefined)h['Content-Type']='application/json';if(MF_SYNC.token)h.Authorization='Bearer '+MF_SYNC.token;
+ const r=await fetch(mfBase()+'/api'+path,{method:body===undefined?'GET':'POST',headers:h,body:body===undefined?undefined:JSON.stringify(body)});
+ let j={};try{j=await r.json()}catch(_){}
+ if(j&&j.state)mfApply(j.state);
+ if(!r.ok){const e=new Error((j&&(j.r||j.error))||('HTTP '+r.status));e.status=r.status;e.r=j&&(j.r||j.error);throw e}return j}
+let mfReady=null;
+function mfConnect(){if(mfReady)return mfReady;mfReady=(async()=>{
+ if(typeof location==='undefined'||!/^https?:$/.test(location.protocol)||typeof fetch!=='function')return false;
+ MF_SYNC.token=lsGet('mf_acct','');
+ try{
+  if(MF_SYNC.token){try{const j=await mfApi('/me');MF_SYNC.on=true;MF_SYNC.name=j.name;mfApply(j.state);return true}catch(e){if(e.status!==401)throw e;MF_SYNC.token=''}}
+  const j=await mfApi('/auth/guest',{edition:STEAM_ED?'steam':'web'});MF_SYNC.token=j.token;lsSet('mf_acct',j.token);MF_SYNC.on=true;MF_SYNC.name=j.name;mfApply(j.state);return true
+ }catch(_){MF_SYNC.on=false;return false}})();return mfReady}
+// Every change to progress goes through here: to the server when connected, otherwise on this device.
+async function mfDo(path,body,local){await mfConnect();
+ if(MF_SYNC.on){try{const j=await mfApi(path,body);return Object.assign({},j,{r:''})}catch(e){return{r:e.r||'Couldn’t reach the server. Try again.'}}}
+ return local()}
+const doCollect=()=>mfDo('/hideout/collect',{},()=>({r:'',n:farmCollect()}));
+const doUpgrade=room=>mfDo('/hideout/upgrade',{room},()=>({r:farmUpgrade(room)}));
+const doBoost=()=>mfDo('/hideout/boost',{},()=>({r:farmBoost()}));
+const doBuy=(kind,cat,id,cur)=>mfDo('/shop/buy',{kind,cat,id,cur},()=>({r:buy(kind,cat,id,cur)}));
+const doTopup=()=>mfDo('/shop/topup',{},()=>{balSet(balGet()+1);return{r:''}});
+const doLoadout=()=>MF_SYNC.on?mfApi('/loadout',{equip:skinLoad(),color:colorLoad()}).catch(()=>{}):Promise.resolve();
+// single-player rewards: the server pays them (with a daily cap); offline they are added on this device
+const doSoloReward=(m,xp)=>mfDo('/match/solo',m,()=>{const cr=matchCredits(xp);lsSet('mf_xp',String(xpGet()+xp));crSet(crGet()+cr);return{r:'',xp,cr}});

@@ -36,13 +36,32 @@ about 47 KB/s of updates per player before compression.
 
 No money is handled anywhere in this code. Matches are free.
 
+## Accounts and progress (server)
+
+The server owns every player's progress: Credits, test SOL, owned cosmetics, what they wear, hideout levels and XP.
+Pages keep a copy only for drawing; anything changed in the browser is overwritten from the server on the next load.
+
+- Storage: SQLite, built into Node 22.13+ (`node:sqlite`, no install). File: `DATA_DIR/frontline.db` (default `./data`).
+  **On Render's free plan the disk is wiped on every deploy**, so attach a persistent disk and set `DATA_DIR` to it before real players arrive.
+- Sign-in: every browser gets a guest account automatically. Privy sign-in (`POST /api/auth/privy`) links to it and keeps the progress;
+  set `PRIVY_APP_ID` and `PRIVY_VERIFICATION_KEY` (the public key from the Privy dashboard). Steam sign-in is not wired yet.
+- The shop and hideout rules run from the same `tools/pages/skins.js` the pages use, so prices and payouts can't drift apart.
+- Every Credits/SOL/XP change is written to a ledger table.
+- Multiplayer rewards are worked out by the server from its own result, once per player per match. Single-player matches run in the
+  browser, so the server pays them but caps them (20 a day, one per 90 seconds, at least a minute long).
+- In multiplayer, what a player wears comes from their account, so nobody can show a skin they don't own.
+- `ALLOW_TEST_SOL=1` lets web accounts add pretend SOL for testing. Leave it off in production.
+- With no server reachable (a static host alone, or a preview), pages fall back to saving on the device and say so.
+
+Tests: `node tests/api.test.js` (33 checks against a throwaway database).
+
 ## Provably fair
 
 - When a lobby opens the server picks a secret seed and shows its SHA-256 hash (the "fairness lock").
 - Each browser adds its own seed. Match seed = SHA-256(server secret + ":" + player seeds). It picks the map and seeds every random roll in the match.
 - At the end the server publishes the secret and the full command log at `/api/match/CODE`.
 - `/fair` checks the secret against the lock in the browser. `npm run verify -- https://your-server/api/match/CODE` replays the whole match and compares the final state.
-- Records live in memory (newest 200) and are lost on restart. Store them in a database before real money is involved.
+- Records are saved in the SQLite database, so they survive restarts.
 
 ## Two editions: web and Steam
 

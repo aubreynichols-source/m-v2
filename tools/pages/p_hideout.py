@@ -97,7 +97,7 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
 .tag{z-index:4;position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(7,17,13,.88);color:#fff;cursor:pointer;white-space:nowrap}
 .tag b{font:800 16px/1 var(--display);letter-spacing:.06em;text-transform:uppercase}.tag span{font:600 12px var(--body);color:var(--lime)}
 .tag:hover,.tag.on{border-color:var(--lime);background:#17281c}.tag:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
-.pop{position:absolute;z-index:3;top:206px;width:330px;max-width:calc(100% - 24px);background:#0f1813;border:1px solid var(--lime);border-radius:14px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px}
+.pop{position:absolute;z-index:5;top:206px;width:330px;max-width:calc(100% - 24px);background:#0f1813;border:1px solid var(--lime);border-radius:14px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px}
 .pop[data-at=mint],.pop[data-at=vault]{right:16px}.pop[data-at=relay],.pop[data-at=bench]{left:16px}
 .pop h3{margin:0;font:800 26px var(--display);text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.pop h3 span{font:700 12px var(--body);color:var(--mut);letter-spacing:.06em}
 .pop p{margin:0;color:#b3c2b7;font-size:14px;line-height:1.45}.pop .now{font:700 17px var(--body)}.pop .next{font-size:13px;color:var(--lime)}
@@ -294,29 +294,32 @@ function openBuy(kind,cat,id){pend={kind,cat,id};const d=$('#dlg'),cv=$('#dcv');
  $('#derr').textContent=STEAM_ED?(crOk?'':'Not enough Credits yet. Win matches and collect from your vault.'):short&&!crOk?'Not enough SOL. You have '+SOL(bal)+'.'+(crc!=null?' You can also earn the Credits for this in your hideout.':''):'';$('#dok').disabled=short;$('#ddep').hidden=!short;$('#dtop').hidden=!short;
  d.showModal()}
 $('#dcr').addEventListener('click',()=>finishBuy('cr'));
-$('#fcollect').addEventListener('click',()=>{const n=farmCollect();if(n){all();say('Collected '+CR(n)+'.')}});
+$('#fcollect').addEventListener('click',()=>collectNow());
+async function collectNow(){const R=await doCollect();if(R.r){say(R.r);return}all();if(R.n)say('Collected '+CR(R.n)+'.')}
 
 $('#dok').addEventListener('click',()=>finishBuy());
-function finishBuy(cur){if(!pend)return;const r=buy(pend.kind,pend.cat,pend.id,cur);if(r){$('#derr').textContent=r;return}
+async function finishBuy(cur){if(!pend||finishBuy.busy)return;finishBuy.busy=true;let r;try{r=(await doBuy(pend.kind,pend.cat,pend.id,cur)).r}finally{finishBuy.busy=false}if(r){$('#derr').textContent=r;return}
  let nm;if(pend.kind==='item'){nm=itemOf(pend.cat,pend.id).name;if(pend.cat==='color'){color=pend.id;lsSet('mf_color',color)}else{EQ[pend.cat]=pend.id;skinSave(EQ)}}else if(pend.kind==='bundle')nm=BUNDLES.find(b=>b.id===pend.id).name;else nm='Premium pass';
  $('#dlg').close();all();say(nm+' unlocked'+(pend.kind==='item'?' and equipped.':'.'));pend=null}
-$('#dtop').addEventListener('click',()=>{balSet(balGet()+1);refreshBal();if(pend)openBuy(pend.kind,pend.cat,pend.id)});
-$('#topup').addEventListener('click',()=>{balSet(balGet()+1);refreshBal();say('Added 1 test SOL. This is not real money.')});
+$('#dtop').addEventListener('click',async()=>{const R=await doTopup();if(R.r){$('#derr').textContent=R.r;return}refreshBal();if(pend)openBuy(pend.kind,pend.cat,pend.id)});
+$('#topup').addEventListener('click',async()=>{const R=await doTopup();if(R.r){say(R.r);return}refreshBal();say('Added 1 test SOL. This is not real money.')});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.dataset.up){const r=farmUpgrade(t.dataset.up);if(r){say(r);return}all();say(FARM[t.dataset.up].name+' upgraded to level '+farmLoad()[t.dataset.up]+'.');return}
+ if(t.dataset.up){const k=t.dataset.up;t.disabled=true;doUpgrade(k).then(R=>{t.disabled=false;if(R.r){say(R.r);return}all();say(FARM[k].name+' upgraded to level '+farmLoad()[k]+'.')});return}
  if(t.dataset.room){showRoom(openRoom===t.dataset.room?null:t.dataset.room);return}
  if(t.dataset.close!==undefined){showRoom(null);return}
  if(t.dataset.shop!==undefined){showRoom(null);$('#tabs').scrollIntoView({behavior:'smooth',block:'start'});return}
- if(t.dataset.act==='collect'){const n=farmCollect();if(n){all();say('Collected '+CR(n)+'.')}return}
- if(t.dataset.act==='boost'){const r=farmBoost();if(r){say(r);return}all();say('Boost on: the miners run at ×'+BOOST.mult+' for '+BOOST.hours+' hours.');return}
+ if(t.dataset.act==='collect'){collectNow();return}
+ if(t.dataset.act==='boost'){doBoost().then(R=>{if(R.r){say(R.r);return}all();say('Boost on: the miners run at ×'+BOOST.mult+' for '+BOOST.hours+' hours.')});return}
  if(t.dataset.buy){openBuy('item',t.dataset.cat,t.dataset.buy);return}
  if(t.dataset.bundle){openBuy('bundle',null,t.dataset.bundle);return}
  if(t.id==='buypass'){openBuy('pass');return}
- if(t.dataset.eq){const c=t.dataset.cat,id=t.dataset.eq;if(!isOwned(c,id))return;if(c==='color'){color=id;lsSet('mf_color',id)}else{EQ[c]=id;skinSave(EQ)}all();say(itemOf(c,id).name+' equipped.');return}
- if(t.parentElement&&t.parentElement.id==='cols'){const id=t.dataset.c;if(isOwned('color',id)){color=id;lsSet('mf_color',id);all();say(itemOf('color',id).name+' equipped.')}else if(priceOf('color',id)!=null)openBuy('item','color',id);else{const pt=passTierOf('color',id);say(itemOf('color',id).name+' is a season pass reward (tier '+pt.tier+(pt.track==='prem'?', premium':'')+').')}}});
+ if(t.dataset.eq){const c=t.dataset.cat,id=t.dataset.eq;if(!isOwned(c,id))return;if(c==='color'){color=id;lsSet('mf_color',id)}else{EQ[c]=id;skinSave(EQ)}doLoadout();all();say(itemOf(c,id).name+' equipped.');return}
+ if(t.parentElement&&t.parentElement.id==='cols'){const id=t.dataset.c;if(isOwned('color',id)){color=id;lsSet('mf_color',id);doLoadout();all();say(itemOf('color',id).name+' equipped.')}else if(priceOf('color',id)!=null)openBuy('item','color',id);else{const pt=passTierOf('color',id);say(itemOf('color',id).name+' is a season pass reward (tier '+pt.tier+(pt.track==='prem'?', premium':'')+').')}}});
 $('#tabs').innerHTML=SHOP_CATS.map(([k,n])=>'<button type="button" role="tab" data-c="'+k+'" class="'+(k===cat?'on':'')+'">'+n+'</button>').join('');
 $$('#tabs button').forEach(b=>b.addEventListener('click',()=>{cat=b.dataset.c;$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));items()}));
 addEventListener('storage',()=>{EQ=skinLoad();color=colorLoad();all()});
+addEventListener('mf-sync',()=>{try{EQ=skinLoad();color=colorLoad()}catch(_){}all()});
+mfConnect().then(on=>{const n=document.querySelector('.sample');if(n)n.textContent=on?'Testing phase: your Credits, items and hideout are saved on the game server. The SOL shown is a test balance; nothing real is charged.':'Offline: progress is saved on this device only. Credits, rooms and purchases move to your account when the game server is reachable.'});
 document.addEventListener('click',e=>{const h=e.target.closest('.hot');if(h){showRoom(openRoom===h.dataset.room?null:h.dataset.room)}});
 all();tick();setInterval(tick,30000);setInterval(()=>{farmTick();if(+$('#crb').textContent.replace(/\D/g,'')!==crGet())refreshBal()},1000);addEventListener('storage',e=>{if(e.key==='mf_cr'||e.key==='mf_farm')all()});
 """
