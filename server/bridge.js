@@ -41,7 +41,7 @@ function MPX_snap(full){
  if(!full){const s=new Set(changed);changed=[];for(const i of s)o.push(i,owner[i])}
  const Pd={};
  P.forEach((p,k)=>{const v=[Math.round(p.troops),Math.round(p.gold),p.alive?1:0,p.placed?1:0],key=v.join();if(full||MPX_lastP[k]!==key){if(!full)MPX_lastP[k]=key;Pd[k]=v}});
- const L={};for(const[n,a]of[['units',units],['boats',boats],['missiles',missiles],['ships',ships],['subs',subs],['warships',warships]])L[n]=MPX_list(n,a,full);
+ const L={};for(const[n,a]of[['units',units],['boats',boats],['missiles',missiles],['drones',drones],['ships',ships],['subs',subs],['warships',warships]])L[n]=MPX_list(n,a,full);
  const T=[];for(const t of trains){if(!t._u)t._u=MPX_uid++;if(t.L&&t.L.f&&t.L.s&&t.L.f._u&&t.L.s._u)T.push([t._u,t.L.f._u,t.L.s._u,Math.round(t.pos*100)/100])}
  let ev=[];
  if(!full){for(const b of blasts)MPX_ev.push(['b',Math.round(b.x*10)/10,Math.round(b.y*10)/10,b.r,b.air?1:0,b.own===undefined?-1:b.own,b.sf||0,Math.round(b.dT||0),b.ix||0,b.iy||0]);blasts=[];ev=MPX_ev;MPX_ev=[]}
@@ -88,11 +88,13 @@ globalThis.MPX={
   if(g.pick||g.over)return{r:'The match is not running.'};if(!p.alive)return{r:'You are out of this match.'};
   const f=Math.max(.05,Math.min(1,+c.f||.2)),i=c.i;
   if(c.t==='atk'){const o=c.o;if(o!==NEUTRAL&&(!Number.isInteger(o)||o<0||o>=P.length||o===pid||!P[o].alive))return{r:'far'};return{r:startAttack(p,o,p.troops*f)}}
+  if(c.t==='dctl'){const d=drones.find(q=>q._u===c.u);return{r:droneCtl(p,d,{man:c.man===undefined?undefined:!!c.man,st:c.st===undefined?undefined:+c.st,dv:!!c.dv})}}
   if(!Number.isInteger(i)||i<0||i>=W*H)return{r:'x'};
   if(c.t==='boat'){SEND=f;const n=boats.length,r=launchBoat(p,i);return{r,x:!r&&boats.length>n?boats[boats.length-1].troops:0}}
   if(c.t==='missile')return{r:fireMissile(p,i)};
+  if(c.t==='drone')return{r:launchDrone(p,i)};
   if(c.t==='warship')return{r:buildWarship(p,i)};
-  if(c.t==='launcher'||c.t==='interceptor'||c.t==='town'||c.t==='factory'||c.t==='port'||c.t==='subbase')return{r:build(p,i,c.t)};
+  if(c.t==='launcher'||c.t==='interceptor'||c.t==='mlrs'||c.t==='town'||c.t==='factory'||c.t==='port'||c.t==='subbase')return{r:build(p,i,c.t)};
   return{r:'x'};
  },
  snap:()=>MPX_snap(false),
