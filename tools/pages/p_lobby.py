@@ -39,7 +39,7 @@ css = r"""
 """
 
 body = r"""
-<div class="head"><div><p class="eyebrow">Lobby</p><h1>Pick your <em>front</em></h1><p class="lede">Every match has a buy-in and up to 25 human players. 92.5% of each buy-in becomes that player's bounty. Conquer a player and their bounty is yours.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn pri" href="/game?mp">Join the open match</a><a class="btn" href="/game">Play solo</a></div>
+<div class="head"><div><h1>Pick your <em>front</em></h1><p class="lede">Every match has a buy-in and up to 25 human players. 92.5% of each buy-in becomes that player's bounty. Conquer a player and their bounty is yours.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn pri" href="/game?mp">Join the open match</a><a class="btn" href="/game">Play solo</a></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/deposit">Deposit SOL</a><a class="btn pri" href="/game">Practice vs AI</a></div></div>
 <div class="sample">Paid matches open at launch. These listings show how the lobby will look; practice matches against the AI are playable now.</div>
 

@@ -17,7 +17,7 @@ css = r"""
 """
 
 body = r"""
-<div class="head"><div class="prof"><div class="av" id="av">C</div><div><p class="eyebrow">Commander</p><h1 id="pname">Commander</h1><p class="lede mono" id="paddr" style="margin-top:6px">No wallet connected</p></div></div>
+<div class="head"><div class="prof"><div class="av" id="av">C</div><div><h1 id="pname">Commander</h1><p class="lede mono" id="paddr" style="margin-top:6px">No wallet connected</p></div></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/settings">Edit profile</a><a class="btn" href="/login" id="connectBtn">Connect wallet</a></div></div>
 <div class="sample">Your real balance and match history will come from the Moneyfront server. The numbers below show the layout.</div>
 
@@ -84,7 +84,7 @@ ol.how{margin:0;padding-left:18px;color:var(--mut);font-size:14px}ol.how li+li{m
 @media(max-width:820px){.wd{grid-template-columns:minmax(0,1fr)}}
 """
 wbody = r"""
-<div class="head"><div><p class="eyebrow">Wallet</p><h1>Cash <em>out</em></h1><p class="lede">Send SOL from your Moneyfront balance back to your own wallet. Bounties you've won are withdrawable as soon as a match ends.</p></div></div>
+<div class="head"><div><h1>Cash <em>out</em></h1><p class="lede">Send SOL from your Moneyfront balance back to your own wallet. Bounties you've won are withdrawable as soon as a match ends.</p></div></div>
 <div class="wd">
 <section class="card" aria-label="Withdraw">
  <div class="step"><p class="lbl" style="display:flex;justify-content:space-between"><label for="amt">1 · Amount</label><span class="mono" style="letter-spacing:0;text-transform:none">Available: <b id="avail">1.900</b> SOL <small class="mut">(sample)</small></span></p>

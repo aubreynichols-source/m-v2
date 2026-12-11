@@ -21,7 +21,7 @@ scss = r"""
 @media(max-width:860px){.set{grid-template-columns:minmax(0,1fr)}.f{flex-wrap:wrap}}
 """
 sbody = r"""
-<div class="head"><div><p class="eyebrow">Settings</p><h1>Your <em>setup</em></h1><p class="lede">Changes save as you make them, in this browser.</p></div></div>
+<div class="head"><div><h1>Your <em>setup</em></h1><p class="lede">Changes save as you make them, in this browser.</p></div></div>
 <div class="set">
 <div class="grid">
  <section class="card"><h2>Profile</h2>
@@ -69,7 +69,7 @@ acss = r"""
 @media(max-width:1000px){.k5{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
 """
 abody = r"""
-<div class="head"><div><p class="eyebrow">Admin · internal</p><h1>Operations</h1><p class="lede">Live matches, money in and out, and accounts that need a look.</p></div>
+<div class="head"><div><p class="eyebrow">Internal admin page</p><h1>Operations</h1><p class="lede">Live matches, money in and out, and accounts that need a look.</p></div>
 <span class="pill ok" style="font-size:12px;padding:6px 12px"><span class="dot"></span>All systems normal</span></div>
 <div class="sample">This page will need admin sign-in and live server data before launch. These figures show the layout.</div>
 <div class="grid k5">

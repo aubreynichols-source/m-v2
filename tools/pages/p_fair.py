@@ -24,7 +24,7 @@ pre.cmd{background:var(--bg2);border:1px solid var(--bd);border-radius:10px;padd
 @media(max-width:520px){.steps4{grid-template-columns:minmax(0,1fr)}.st{border-right:0;border-bottom:1px solid var(--bd)}.st:last-child{border-bottom:0}}
 """
 body = r"""
-<div class="head"><div><p class="eyebrow">Provably fair</p><h1>Don't trust us. <em>Check.</em></h1><p class="lede">Every multiplayer match is locked to a secret number before it starts and can be replayed click for click after it ends. If the server changed the map, the luck or the result, the replay would not match.</p></div></div>
+<div class="head"><div><h1>Don't trust us. <em>Check.</em></h1><p class="lede">Every multiplayer match is locked to a secret number before it starts and can be replayed click for click after it ends. If the server changed the map, the luck or the result, the replay would not match.</p></div></div>
 <div class="steps4">
  <div class="st"><div class="n">1</div><h3>The lock</h3><p>When a lobby opens, the server picks a secret seed and shows everyone its fingerprint (a SHA-256 hash). You can see it in the lobby as the fairness lock.</p></div>
  <div class="st"><div class="n">2</div><h3>Your part</h3><p>Each player's browser adds a random seed of its own. The match seed is the hash of the server's secret plus every player's seed, so no one side can choose it.</p></div>

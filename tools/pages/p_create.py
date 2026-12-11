@@ -67,7 +67,7 @@ dialog.lib::backdrop{background:rgba(4,8,6,.7)}
 @media(max-width:760px){.head .lede{display:none}.head h1{font-size:34px}.head{margin-bottom:12px;gap:10px}.ed{grid-template-columns:minmax(0,1fr)}.ed>.left{order:2}.ed>.mid{order:1}.ed>.right{order:3}.bar .sep{display:none}.steps button{flex:1;justify-content:center;padding:8px}.steps button span{display:none}}
 """
 cbody = r"""
-<div class="head"><div><p class="eyebrow">Map maker</p><h1>Build a <em>front</em></h1><p class="lede">Turn any place on Earth, a picture, or your own sketch into a battlefield. Check it is fair, test it in a real match, and submit it.<span class="webonly"> When paid matches go live, 2.5% of every buy-in on community maps goes to the people who made them.</span></p></div>
+<div class="head"><div><h1>Build a <em>front</em></h1><p class="lede">Turn any place on Earth, a picture, or your own sketch into a battlefield. Check it is fair, test it in a real match, and submit it.<span class="webonly"> When paid matches go live, 2.5% of every buy-in on community maps goes to the people who made them.</span></p></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="libBtn">My maps</button><a class="btn webonly" href="/creator">Creator earnings</a></div></div>
 <nav class="steps" aria-label="Steps"><button type="button" class="on" data-step="1"><b>1</b><span>Shape the land</span></button><button type="button" data-step="2"><b>2</b><span>Place nations</span></button><button type="button" data-step="3"><b>3</b><span>Check &amp; publish</span></button></nav>
 <div class="ed">
@@ -465,7 +465,7 @@ svg text{fill:var(--mut);font:11px var(--body)}
 @media(max-width:900px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
 """
 dbody = r"""
-<div class="head"><div><p class="eyebrow">Creator earnings</p><h1>Your maps, <em>your cut</em></h1><p class="lede">When paid matches go live, 2.5% of every buy-in goes to a creator pool, shared each week by how many minutes people spend playing each creator's maps.</p></div>
+<div class="head"><div><h1>Your maps, <em>your cut</em></h1><p class="lede">When paid matches go live, 2.5% of every buy-in goes to a creator pool, shared each week by how many minutes people spend playing each creator's maps.</p></div>
 <a class="btn pri" href="/create">Open the map maker</a></div>
 <div class="sample">Paid matches aren't live yet, so nothing has been earned. Your maps below are the ones saved in this browser.</div>
 <div class="grid k4">

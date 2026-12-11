@@ -25,7 +25,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--lime)}
 @media(max-width:640px){.podium{grid-template-columns:minmax(0,1fr)}.pod.g1{order:-1}}
 """
 lbody = r"""
-<div class="head"><div><p class="eyebrow">Season 1 · ends in 6 days</p><h1>The <em>leaderboard</em></h1><p class="lede">Ranked by what players earn in paid matches. Free practice matches don't count.</p></div>
+<div class="head"><div><p class="eyebrow">Season 1 ends in 6 days</p><h1>The <em>leaderboard</em></h1><p class="lede">Ranked by what players earn in paid matches. Free practice matches don't count.</p></div>
  <div class="seg" role="group" aria-label="Period" id="per"><button class="on" data-v="season">This season</button><button data-v="week">This week</button><button data-v="all">All time</button></div></div>
 <div class="sample">Rankings fill in from real paid matches once the server is live. These rows show the layout.</div>
 <div class="podium" id="pod"></div>
@@ -114,7 +114,7 @@ details p{padding:0 16px 14px;margin:0}
 @media(max-width:860px){.terms{grid-template-columns:minmax(0,1fr)}.toc{position:static;flex-direction:row;flex-wrap:wrap}.toc a{border-left:0;border-bottom:2px solid var(--bd)}}
 """
 tbody = r"""
-<div class="head"><div><p class="eyebrow">Rules</p><h1>Terms, fair play <em>&amp; FAQ</em></h1><p class="lede">Plain-language rules for playing Moneyfront with real SOL.</p></div></div>
+<div class="head"><div><h1>Terms, fair play <em>&amp; FAQ</em></h1><p class="lede">Plain-language rules for playing Moneyfront with real SOL.</p></div></div>
 <div class="draft"><b>Draft for legal review.</b> This text sets out how Moneyfront intends to work. It is not legal advice, and it must be reviewed by a lawyer in each country you launch in before any real funds are accepted.</div>
 <div class="terms">
 <nav class="toc" aria-label="On this page"><a href="#terms">Terms of service</a><a href="#eligible">Who can play</a><a href="#money">Buy-ins &amp; payouts</a><a href="#fair">Fair play</a><a href="#responsible">Responsible play</a><a href="#faq">FAQ</a></nav>

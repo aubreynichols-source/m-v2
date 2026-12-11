@@ -170,6 +170,27 @@ i.sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5p
 #mini{position:fixed;left:14px;top:60px;z-index:12;border-radius:8px;border:1px solid rgba(255,255,255,.16);box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:crosshair;background:#0e2a47;touch-action:none}
 @media(max-width:700px){#mini{display:none}}
 @media(prefers-reduced-motion:reduce){#hitFlash.on,#banner.on{animation-duration:.01s}}
+#pm{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse 60% 70% at 50% 50%,rgba(8,18,30,.55),rgba(8,18,30,.15) 70%,transparent);transition:opacity .25s}
+#pm.out{opacity:0;pointer-events:none}
+body:has(#pm:not(.out)) #msg,body:has(#pm:not(.out)) .hud-send,body:has(#pm:not(.out)) #mini{opacity:0;pointer-events:none;transition:opacity .25s}
+.pm-card{width:min(420px,100%);background:#0f2134;border:1px solid #2a4a6c;border-radius:10px;padding:22px 22px 18px;color:#eef1e8;box-shadow:0 24px 60px rgba(0,0,0,.55);font:15px/1.45 'DM Sans',system-ui,sans-serif}
+.pm-logo{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.pm-logo i{width:34px;height:34px;background:#b9f55c;color:#07110d;display:grid;place-items:center;font:900 24px/1 'Barlow Condensed',sans-serif;font-style:normal;transform:skewX(-8deg)}
+.pm-logo b{font:800 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em}
+.pm-name{display:flex;gap:8px;margin:0 0 14px}
+.pm-name input{flex:1;min-width:0;background:#0b1724;border:1px solid #2a4a6c;border-radius:6px;color:#eef1e8;padding:11px 12px;font:600 16px 'DM Sans',sans-serif}
+.pm-name a{width:46px;flex-shrink:0;border-radius:6px;border:2px solid rgba(255,255,255,.85);box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
+.pm-b{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;border-radius:7px;padding:13px 16px;margin:0 0 10px;cursor:pointer;color:#eef1e8;background:#1a3554;box-shadow:0 4px 0 #0c1d30;font:inherit;text-decoration:none;transition:transform .07s,box-shadow .07s,filter .15s}
+.pm-b:hover{filter:brightness(1.12)}.pm-b:active{transform:translateY(3px);box-shadow:0 1px 0 #0c1d30}
+.pm-b strong{font:800 24px/1.05 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+.pm-b span{font-size:13.5px;color:#a9bdd1}
+.pm-b.go{background:#b9f55c;color:#07110d;box-shadow:0 4px 0 #6f9a2c}.pm-b.go:active{box-shadow:0 1px 0 #6f9a2c}.pm-b.go span{color:#2c4213}
+.pm-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
+.pm-row .pm-b{margin:0;padding:10px 8px;align-items:center;text-align:center}.pm-row .pm-b strong{font-size:18px}
+.pm-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:6px;vertical-align:1px}
+.pm-load{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #23405e;padding-top:12px;font-size:13.5px;color:#a9bdd1}
+.pm-load a{color:#b9f55c;font-weight:700}
+.pm-b:focus-visible,.pm-name input:focus-visible,.pm-load a:focus-visible{outline:2px solid #b9f55c;outline-offset:2px}
 .end-overlay{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:28px;min-width:320px;max-width:480px;backdrop-filter:blur(14px);text-align:center;color:var(--fg)}
 .end-overlay h2{font:700 28px 'Barlow Condensed',sans-serif;margin:0 0 12px}
 .end-overlay table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;margin-top:10px}
@@ -2390,7 +2411,33 @@ function mpClick(e,i,o){
   else{sfx('send');flash('Sending '+fmt(send)+' troops'+(tgt===NEUTRAL?' into open land':' against '+P[o].name))}});
 }
 
-if(MP_ON)mpBoot();else if(/[?&]battle/.test(location.search))battleMatch(30);else if(/[?&]watch/.test(location.search))watchMatch();else{init();let seen=false;try{seen=localStorage.getItem('mf_tut_done')==='1'}catch(_){}if(!seen)tutShow(0)}loop();
+// ---- Play menu: shown over the live map on a plain /game visit ----
+function tutMaybe(){let seen=false;try{seen=localStorage.getItem('mf_tut_done')==='1'}catch(_){}if(!seen)tutShow(0)}
+function playMenu(){
+ const pm=document.createElement('div');pm.id='pm';pm.setAttribute('role','dialog');pm.setAttribute('aria-label','Play');
+ const col=playerColor(),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const trail=(itemOf('trail',SKIN.trail)||{}).name||'Classic',terr=(itemOf('territory',SKIN.territory)||{}).name||'Classic';
+ pm.innerHTML='<div class="pm-card"><div class="pm-logo"><i>M</i><b>MONEYFRONT</b></div>'+
+  '<div class="pm-name"><input id="pmName" maxlength="16" autocomplete="off" aria-label="Your name"><a href="/hideout" title="Your colour. Change it in the Hideout." aria-label="Change your colour in the Hideout" style="background:'+esc(col)+'"></a></div>'+
+  '<button type="button" class="pm-b go" id="pmSolo"><strong>Play solo</strong><span>You against the AI nations on '+esc(curMap.name)+'</span></button>'+
+  '<a class="pm-b" id="pmQuick" href="/game?mp"><strong>Quick match</strong><span id="pmLive">Join the open multiplayer lobby</span></a>'+
+  '<div class="pm-row"><a class="pm-b" id="pmRoom" href="#"><strong>Private</strong><span>Invite friends</span></a><button type="button" class="pm-b" id="pmTut"><strong>Tutorial</strong><span>2 minutes</span></button><a class="pm-b" href="/game?watch"><strong>Watch</strong><span>An AI war</span></a></div>'+
+  '<div class="pm-load"><span>Loadout: '+esc(terr)+' territory, '+esc(trail)+' trail</span><a href="/hideout">Customize</a></div></div>';
+ document.body.appendChild(pm);
+ const nm=document.getElementById('pmName');nm.value=mpName();
+ const save=()=>{const v=nm.value.replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,16);if(v)try{localStorage.setItem('mf_name',v)}catch(_){}};
+ nm.addEventListener('change',save);
+ const close=tut=>{save();pm.classList.add('out');setTimeout(()=>pm.remove(),260);if(tut){try{localStorage.removeItem('mf_tut_done')}catch(_){}tutShow(0)}else tutMaybe()};
+ document.getElementById('pmSolo').addEventListener('click',()=>close(false));
+ document.getElementById('pmTut').addEventListener('click',()=>close(true));
+ document.getElementById('pmQuick').addEventListener('click',save);
+ document.getElementById('pmRoom').addEventListener('click',e=>{e.preventDefault();save();const c=Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');location.href='/game?room='+c});
+ nm.addEventListener('keydown',e=>{if(e.key==='Enter')close(false)});
+ setTimeout(()=>{try{document.getElementById('pmSolo').focus()}catch(_){}},50);
+ if(typeof fetch==='function')fetch('/api/rooms',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!document.getElementById('pmLive'))return;const L=document.getElementById('pmLive');
+  L.innerHTML=(d.waiting||d.playing)?'<i class="pm-dot"></i>'+(d.waiting?d.waiting+' waiting':'')+(d.waiting&&d.playing?', ':'')+(d.playing?d.playing+' in '+d.matches+(d.matches===1?' match':' matches'):''):'<i class="pm-dot"></i>Lobby open. Start one and share the link'}).catch(()=>{});
+}
+if(MP_ON)mpBoot();else if(/[?&]battle/.test(location.search))battleMatch(30);else if(/[?&]watch/.test(location.search))watchMatch();else{init();if(location.hostname==='server'||/[?&](solo|test)\b/.test(location.search)||window.MF_EDITION==='steam')tutMaybe();else playMenu()}loop();
 </script>
 </body>
 </html>

@@ -75,6 +75,14 @@ app.use('/api', (req, res, next) => {
 });
 const store = openStore(DATA_FILE);
 const accounts = makeApi({ store, allowTestSol: ALLOW_TEST_SOL, privy: makePrivy(process.env.PRIVY_APP_ID, process.env.PRIVY_VERIFICATION_KEY) });
+app.get('/api/rooms', (req, res) => {
+  let waiting = 0, playing = 0, open = 0, matches = 0;
+  for (const r of rooms.values()) {
+    if (r.phase === 'lobby') { if (r.public) { open++; waiting += r.players.length; } }
+    else if (r.phase === 'pick' || r.phase === 'play') { matches++; playing += r.players.length; }
+  }
+  res.set('Cache-Control', 'no-store').json({ waiting, open, playing, matches });
+});
 app.get('/api/matches', (req, res) => res.json(store.S.matchRecent.all().map(m => { const r = JSON.parse(m.rec); return { code: r.code, ended: r.ended, map: r.map, players: r.names.length, ticks: r.ticks }; })));
 app.get('/api/match/:code', (req, res) => {
   const code = cleanCode(req.params.code), row = store.S.matchByCode.get(code), r = row ? JSON.parse(row.rec) : null, live = rooms.get(code);

@@ -114,7 +114,7 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
 """
 
 body = r"""
-<div class="head"><div><p class="eyebrow">The Hideout</p><h1>Gear up your <em>nation</em></h1><p class="lede">Territory skins, borders, missile trails, explosions and fleets. Cosmetic only: nothing here changes how strong you are.</p></div>
+<div class="head"><div><h1>Gear up your <em>nation</em></h1><p class="lede">Territory skins, borders, missile trails, explosions and fleets. Cosmetic only: nothing here changes how strong you are.</p></div>
 <div class="wallet"><div class="wb cr"><small>Credits · earned</small><b id="crb">0</b></div><div class="wb"><small>SOL · premium</small><b id="bal">0.00 SOL</b></div><button class="btn" type="button" id="topup">Add 1 test SOL</button><a class="btn pri" href="/game">Play with this loadout</a></div></div>
 <div class="sample">Prototype: Credits, rooms and purchases are kept on this device and the SOL shown is a test balance, so nothing real is charged. At launch all of it moves to your account on the server.</div>
 <div class="sec" style="margin-top:8px"><h2>Your hideout</h2><span class="mut" style="font-size:13px">It earns Credits while you are away. Credits buy cosmetics. They can't be bought or cashed out.</span></div>
