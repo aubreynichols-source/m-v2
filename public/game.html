@@ -37,6 +37,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Moneyfront</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap">
 <style>
 :root{--bg:#0a0f0c;--fg:#edf1e6;--mut:#7a8d82;--card:rgba(17,26,21,.92);--bd:#1e2e26;--gold:#b9f55c;--ink:#07110d;box-sizing:border-box}
@@ -157,6 +158,18 @@ tr.dead td{opacity:.4}
 i.sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
 .tip{display:none;position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:4px;padding:6px 9px;font-size:12px;max-width:220px;z-index:20;backdrop-filter:blur(8px);color:var(--fg)}
 .tip b{display:block}
+#hitFlash{position:fixed;inset:0;pointer-events:none;z-index:35;opacity:0;box-shadow:inset 0 0 150px 46px rgba(255,40,30,.8)}
+#hitFlash.on{animation:hitF .7s ease-out}
+@keyframes hitF{0%{opacity:1}100%{opacity:0}}
+#banner{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);z-index:45;pointer-events:none;text-align:center;opacity:0;white-space:nowrap}
+#banner.on{animation:banIn 3.2s ease-out}
+@keyframes banIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}14%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+#banner b{display:block;font:800 13px 'DM Sans',sans-serif;letter-spacing:.24em;color:var(--gold);text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#banner strong{display:block;font:800 clamp(30px,6vw,52px)/1.05 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.85)}
+#banner span{display:inline-block;margin-top:8px;padding:5px 14px;border-radius:999px;background:rgba(10,14,18,.82);border:1px solid rgba(255,211,77,.6);color:#ffd34d;font:700 16px 'DM Sans',sans-serif}
+#mini{position:fixed;left:14px;top:60px;z-index:12;border-radius:8px;border:1px solid rgba(255,255,255,.16);box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:crosshair;background:#0e2a47;touch-action:none}
+@media(max-width:700px){#mini{display:none}}
+@media(prefers-reduced-motion:reduce){#hitFlash.on,#banner.on{animation-duration:.01s}}
 .end-overlay{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:28px;min-width:320px;max-width:480px;backdrop-filter:blur(14px);text-align:center;color:var(--fg)}
 .end-overlay h2{font:700 28px 'Barlow Condensed',sans-serif;margin:0 0 12px}
 .end-overlay table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;margin-top:10px}
@@ -221,6 +234,9 @@ i.sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5p
 </div>
 
 <canvas id="cv" aria-label="Territory map"></canvas>
+<canvas id="mini" aria-label="Minimap: click to move the view"></canvas>
+<div id="hitFlash" aria-hidden="true"></div>
+<div id="banner" aria-live="polite"><b></b><strong></strong><span></span></div>
 
 <div class="hud-bottom" id="hudBot">
 <div id="tut" class="tut" role="dialog" aria-live="polite" aria-label="Tutorial" hidden><div class="tut-top"><span id="tutStep"></span><button type="button" id="tutSkip">Skip tutorial</button></div><h3 id="tutTitle"></h3><p id="tutText"></p><div class="tut-bar"><i id="tutProg"></i></div><button type="button" id="tutNext" class="tut-next">Next</button></div>
@@ -475,7 +491,7 @@ function stakeElim(v,c){if(!stakeOn())return;const amt=STK.b[v.id]||0;if(!amt)re
 function eliminate(v,c){
  for(const q of P){q.allies.delete(v.id)}v.allies.clear();
  if(!v.alive)return;
- if(c&&!c.npc&&c!==v){const loot=Math.round(v.gold+ELIM_BOUNTY);c.gold+=loot;v.gold=0;if(c===P[0]&&!v.annexed)setTimeout(()=>toast('+'+fmt(loot)+' gold looted from '+v.name,'#ffd34d'),400)}
+ if(c&&!c.npc&&c!==v){const loot=Math.round(v.gold+ELIM_BOUNTY);c.gold+=loot;v.gold=0;if(c===P[0]&&!v.annexed)banner(v.grey?'TERRITORY TAKEN':'NATION CAPTURED',v.name,'+'+fmt(loot)+' gold')}
  stakeElim(v,c);
  v.alive=false;v.troops=0;if(g&&g.stats&&!v.grey)g.stats.elims++;
  for(const u of [...units])if(u.owner===v.id)destroyUnit(u);boats=boats.filter(b=>b.owner!==v.id);
@@ -1270,7 +1286,7 @@ const labelHits=[];let menuFor=-1;
 let _hudR=[],_hudAt=0;
 function hudRects(){const now=performance.now();if(now-_hudAt<500)return _hudR;_hudAt=now;_hudR=[];
  const add=(el,up)=>{if(!el||el.hidden||!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')return;const b=el.getBoundingClientRect();if(b.width&&b.height)_hudR.push({l:b.left-6,r:b.right+6,t:b.top-4,b:b.bottom+4,up})};
- add(document.getElementById('hudTop'));const lb=document.getElementById('lb');add(lb&&lb.closest('table')&&lb.closest('table').parentElement);add(document.querySelector('.hud-send'),true);return _hudR}
+ add(document.getElementById('hudTop'));add(document.getElementById('mini'));const lb=document.getElementById('lb');add(lb&&lb.closest('table')&&lb.closest('table').parentElement);add(document.querySelector('.hud-send'),true);return _hudR}
 function labelSpot(p){
  const now=performance.now();if(p.lab&&now-p.lab.t<1500&&p.lab.n===p.tiles)return p.lab;if(p.lab&&now-p.lab.t<600)return p.lab;
  let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const i of p.set){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
@@ -1542,6 +1558,7 @@ function drawMilitary(now,sc,ox,oy){
  drawDrones(now,sc,ox,oy);
  for(let k=blasts.length-1;k>=0;k--){
   const b=blasts[k],t=now-b.t,big=!b.air&&b.r>=8,life=b.air?700:big?6000:950;if(t>=life){blasts.splice(k,1);continue}
+  if(!b.hf){b.hf=1;if(!b.air&&t<400){if(b.own!==0&&nearMine(b.x,b.y,b.r||6)){shake(big?11:5);hitFlash()}else if(b.own===0)shake(big?4:1.5)}}
   const x=X(b.x),y=Y(b.y)-(b.air&&b.sf?b.sf*Math.min(170,b.dT*sc*.38):0),sd=((b.x*31+b.y*17)|0);
   if(b.air){
    // interception: white flash, cyan ring, fragments raining down, a puff of smoke
@@ -1566,8 +1583,31 @@ function drawMilitary(now,sc,ox,oy){
  }
  cx.restore();
 }
+// ---- Hit feedback, capture banner, minimap (screen-only: none of this touches the match rules) ----
+let shakeT=0,shakeM=0;
+function shake(m){if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;shakeM=Math.max(shakeM,m);shakeT=performance.now()}
+function shakeStep(now){if(!shakeM)return;const el=document.getElementById('cv'),a=(now-shakeT)/420;if(a>=1){shakeM=0;el.style.transform='';return}const k=shakeM*(1-a);el.style.transform='translate('+((Math.random()-.5)*2*k).toFixed(1)+'px,'+((Math.random()-.5)*2*k).toFixed(1)+'px) scale(1.014)'}
+function hitFlash(){const e=document.getElementById('hitFlash');if(!e)return;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
+function banner(top,name,sub){const e=document.getElementById('banner');if(!e||!e.children||e.children.length<3)return;e.children[0].textContent=top;e.children[1].textContent=name;e.children[2].textContent=sub;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
+function nearMine(x,y,r){const R=Math.ceil(r)+3;for(let dy=-R;dy<=R;dy+=2)for(let dx=-R;dx<=R;dx+=2){if(dx*dx+dy*dy>R*R)continue;const X=(x+dx)|0,Y=(y+dy)|0;if(X>=0&&Y>=0&&X<W&&Y<H&&owner[Y*W+X]===0)return true}return false}
+let miniOff=null,miniImg=null,miniT=0,miniF=0;
+function miniPaint(now){
+ const mini=document.getElementById('mini');if(!g||!mini||!W||innerWidth<=700||!owner||!P||!P.length||!PALRGB)return;
+ const off=(typeof FPV!=='undefined'&&FPV.on)||g.over;if(mini.hidden!==!!off)mini.hidden=!!off;if(off)return;
+ const mctx=mini.getContext('2d'),mw=176,mh=Math.round(176*H/W);
+ if(mini.width!==mw*2||mini.height!==mh*2){mini.width=mw*2;mini.height=mh*2;mini.style.width=mw+'px';mini.style.height=mh+'px';miniT=0}
+ {const tp=((typeof topPx==='number'?topPx:52)+8)+'px';if(mini.style.top!==tp)mini.style.top=tp}
+ if(!miniOff||miniOff.width!==W||miniOff.height!==H){miniOff=document.createElement('canvas');miniOff.width=W;miniOff.height=H;miniImg=miniOff.getContext('2d').createImageData(W,H);miniT=0}
+ if(now-miniT>700){miniT=now;const d=miniImg.data;for(let i=0,p=0;i<W*H;i++,p+=4){const o=owner[i];if(o===WATER){d[p]=18;d[p+1]=52;d[p+2]=92}else if(o===NEUTRAL){d[p]=92;d[p+1]=124;d[p+2]=76}else{const c=PALRGB[o]||[120,120,120];d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2]}d[p+3]=255}miniOff.getContext('2d').putImageData(miniImg,0,0)}
+ mctx.imageSmoothingEnabled=true;mctx.drawImage(miniOff,0,0,mini.width,mini.height);
+ const v=view(),kx=mini.width/W,ky=mini.height/H,x0=Math.max(0,-v.ox/v.sc),y0=Math.max(0,-v.oy/v.sc),x1=Math.min(W,(innerWidth-v.ox)/v.sc),y1=Math.min(H,(innerHeight-v.oy)/v.sc);
+ for(const m of missiles){const tx=m.x1|0,ty=m.y1|0,hostile=m.owner!==0&&owner[ty*W+tx]===0,f=Math.min(1,m.t/m.dur);mctx.fillStyle=hostile?'#ff4030':m.owner===0?'#b9f55c':'rgba(255,255,255,.7)';mctx.beginPath();mctx.arc((m.x0+(m.x1-m.x0)*f)*kx,(m.y0+(m.y1-m.y0)*f)*ky,hostile?6:3.5,0,7);mctx.fill();if(hostile){mctx.strokeStyle='rgba(255,64,48,'+(.5+.5*Math.sin(now/90))+')';mctx.lineWidth=2;mctx.beginPath();mctx.arc(m.x1*kx,m.y1*ky,10,0,7);mctx.stroke()}}
+ const me=P[0];if(me&&me.alive&&me.tiles){mctx.strokeStyle='#fff';mctx.lineWidth=2.5;mctx.beginPath();mctx.arc(me.sx/me.tiles*kx,me.sy/me.tiles*ky,8+2*Math.sin(now/300),0,7);mctx.stroke()}
+ if(x1>x0&&y1>y0&&(x1-x0<W-1||y1-y0<H-1)){mctx.strokeStyle='#fff';mctx.lineWidth=2;mctx.strokeRect(x0*kx,y0*ky,(x1-x0)*kx,(y1-y0)*ky)}
+}
+function miniJump(e){const mini=document.getElementById('mini'),r=mini.getBoundingClientRect(),tx=(e.clientX-r.left)/r.width*W,ty=(e.clientY-r.top)/r.height*H;if(cam.z<2)zoomAt(2/cam.z,innerWidth/2,innerHeight/2);const v=view();cam.x+=innerWidth/2-(tx*v.sc+v.ox);cam.y+=innerHeight/2-(ty*v.sc+v.oy);view();dirty=true}
 function loop(){
- const now=performance.now(),dt=Math.min(100,now-lastF);lastF=now;frameDt=dt;frameN++;camStep(now);
+ const now=performance.now(),dt=Math.min(100,now-lastF);lastF=now;frameDt=dt;frameN++;camStep(now);shakeStep(now);if(now-miniF>110){miniF=now;miniPaint(now)}
  if(MP){if(MP.ready)mpFrame(now)}else
  if(g&&!g.over&&!g.pick&&!paused&&attacks.length){
   const sc=dt*SPD/TICK;
@@ -2191,6 +2231,7 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.t
 // distance from the top of the command dock to the bottom of the window
 let dockPx=150,topPx=52;function setDockVar(){{const t=document.getElementById('hudTop');if(t)topPx=Math.max(40,Math.round(t.getBoundingClientRect().bottom))}const d=document.querySelector('.hud-send');if(!d||!d.offsetHeight||d.style.display==='none')return;dockPx=Math.max(0,innerHeight-d.getBoundingClientRect().top);document.documentElement.style.setProperty('--dockH',dockPx+'px');_hudAt=0}
 addEventListener('resize',()=>{dirty=true;setDockVar()});
+{const mini=document.getElementById('mini');let down=false;mini.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();down=true;try{mini.setPointerCapture(e.pointerId)}catch(_){}miniJump(e)});mini.addEventListener('pointermove',e=>{if(down)miniJump(e)});const up=()=>{down=false};mini.addEventListener('pointerup',up);mini.addEventListener('pointercancel',up)}
 try{new ResizeObserver(setDockVar).observe(document.querySelector('.hud-send'))}catch(_){}
 setTimeout(setDockVar,0);
 function setSend(v){if(typeof tutI!=='undefined'&&tutI===2&&v!==Math.round(SEND*100))tutSendMoved=true;v=Math.max(5,Math.min(100,Math.round(v/5)*5));SEND=v/100;$('#pct').value=v;$('#pv').textContent=v+'%';$('.dk-slider').style.setProperty('--v',((v-5)/95*100)+'%');document.querySelectorAll('.dk-presets button').forEach(b=>b.classList.toggle('on',+b.dataset.p===v));try{localStorage.setItem('mf_send',v)}catch(e){}if(g)ui()}

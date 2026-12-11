@@ -76,6 +76,7 @@ def page(fname, title, active, body, script='', css='', pre=''):
 <html lang="en"><head><meta charset="utf-8">
 {GATE}<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{title}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="claude:viewport-fit-sides" content="cover">
 {FONTS}
 <style>{CSS}{css}</style></head>
