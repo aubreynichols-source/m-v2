@@ -191,7 +191,13 @@ body:has(#pm:not(.out)) #msg,body:has(#pm:not(.out)) .hud-send,body:has(#pm:not(
 .pm-load{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #23405e;padding-top:12px;font-size:13.5px;color:#a9bdd1}
 .pm-load a{color:#b9f55c;font-weight:700}
 .pm-b:focus-visible,.pm-name input:focus-visible,.pm-load a:focus-visible{outline:2px solid #b9f55c;outline-offset:2px}
-.end-overlay{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:28px;min-width:320px;max-width:480px;backdrop-filter:blur(14px);text-align:center;color:var(--fg)}
+.end-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}
+.end-stats div{background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:6px;padding:7px 4px;text-align:center}
+.end-stats b{display:block;font:800 20px 'Barlow Condensed',sans-serif;color:var(--gold)}
+.end-stats span{font-size:11px;opacity:.75}
+.end-spark{width:100%;height:54px;display:block;margin:0 0 8px}
+.end-btn.alt{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.end-overlay{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;z-index:30;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:28px;min-width:320px;max-width:480px;backdrop-filter:blur(14px);text-align:center;color:var(--fg)}
 .end-overlay h2{font:700 28px 'Barlow Condensed',sans-serif;margin:0 0 12px}
 .end-overlay table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;margin-top:10px}
 .end-overlay th,.end-overlay td{padding:4px 6px;border-bottom:1px solid var(--bd)}
@@ -249,6 +255,7 @@ body:has(#pm:not(.out)) #msg,body:has(#pm:not(.out)) .hud-send,body:has(#pm:not(
 <button id="watch" class="hud-btn" type="button" title="Watch a 30-player bot battle">Watch battle</button>
 <button id="testBadge" class="hud-btn" type="button" aria-pressed="false" title="Test mode (Shift+G): unlimited gold and a 4x army. A match that used it pays no rewards.">Test</button>
 <button id="testTroops" class="hud-btn" type="button" aria-pressed="false" title="Test mode: unlimited troops" hidden>∞ troops</button>
+<button id="fxq" class="hud-btn" type="button" title="Effects quality: turn down on slow devices">FX high</button>
 <button id="snd" class="hud-btn" type="button" aria-pressed="true" title="Sound (S)">Sound on</button>
 <button id="help" class="hud-btn" type="button" title="Show the tutorial" aria-label="Show the tutorial">?</button>
 </div>
@@ -512,7 +519,7 @@ function stakeElim(v,c){if(!stakeOn())return;const amt=STK.b[v.id]||0;if(!amt)re
 function eliminate(v,c){
  for(const q of P){q.allies.delete(v.id)}v.allies.clear();
  if(!v.alive)return;
- if(c&&!c.npc&&c!==v){const loot=Math.round(v.gold+ELIM_BOUNTY);c.gold+=loot;v.gold=0;if(c===P[0]&&!v.annexed)banner(v.grey?'TERRITORY TAKEN':'NATION CAPTURED',v.name,'+'+fmt(loot)+' gold')}
+ if(c&&!c.npc&&c!==v){const loot=Math.round(v.gold+ELIM_BOUNTY);c.gold+=loot;v.gold=0;if(c===P[0]&&!v.annexed){MS.captured++;MS.loot+=loot}if(c===P[0]&&!v.annexed)banner(v.grey?'TERRITORY TAKEN':'NATION CAPTURED',v.name,'+'+fmt(loot)+' gold')}
  stakeElim(v,c);
  v.alive=false;v.troops=0;if(g&&g.stats&&!v.grey)g.stats.elims++;
  for(const u of [...units])if(u.owner===v.id)destroyUnit(u);boats=boats.filter(b=>b.owner!==v.id);
@@ -587,8 +594,8 @@ function fireMissile(p,i){
  const tgt=owner[i];let ic=null;
  if(tgt<WATER)for(const u of units)if(isSam(u)&&u.owner===tgt&&samReady(u)&&samCovers(u,tx,ty)){ic=u;break}
  if(ic)samFire(ic);
- if(g.stats)g.stats.missiles++;
- missiles.push({owner:p.id,x0:best.x,y0:best.y,x1:tx,y1:ty,t:0,dur:1400+Math.sqrt(bd)*10,cut:ic?.7:2,ix:ic?ic.x:0,iy:ic?ic.y:0});
+ if(g.stats)g.stats.missiles++;if(p.id===0)MS.fired++;
+ missiles.push({owner:p.id,x0:best.x,y0:best.y,x1:tx,y1:ty,t:0,dur:1400+Math.sqrt(bd)*10,cut:ic?.7:2,ix:ic?ic.x:0,iy:ic?ic.y:0,io:ic?ic.owner:-1});
  if(tgt===0&&p.id!==0)alertMe('msl'+missiles.length+'_'+g.t,'missile','Incoming missile from '+p.name+(ic?'. Your interceptor will try to stop it':''),i,0);
  dirty=true;return '';
 }
@@ -717,7 +724,7 @@ function stepMilitary(dt){
  }
  for(let k=missiles.length-1;k>=0;k--){
   const m=missiles[k];m.t+=ms;const f=m.t/m.dur;
-  if(f>=m.cut){missiles.splice(k,1);sfx('intercept');if(g.stats)g.stats.intercepts++;const x=m.x0+(m.x1-m.x0)*f,y=m.y0+(m.y1-m.y0)*f;blasts.push({x,y,r:5,t:performance.now(),air:true,sf:Math.sin(Math.PI*f),dT:Math.hypot(m.x1-m.x0,m.y1-m.y0),ix:m.ix,iy:m.iy});continue}
+  if(f>=m.cut){missiles.splice(k,1);sfx('intercept');if(g.stats)g.stats.intercepts++;if(m.owner===0)MS.blocked++;else if(m.io===0)MS.shotDown++;const x=m.x0+(m.x1-m.x0)*f,y=m.y0+(m.y1-m.y0)*f;blasts.push({x,y,r:5,t:performance.now(),air:true,sf:Math.sin(Math.PI*f),dT:Math.hypot(m.x1-m.x0,m.y1-m.y0),ix:m.ix,iy:m.iy});continue}
   if(f>=1){missiles.splice(k,1);if(g.stats)g.stats.hits++;impact(m)}
  }
  stepDrones(ms);
@@ -1367,7 +1374,10 @@ function loadCustom(){
  const t=new Uint8Array(d.w*d.h);let i=0;for(let k=0;k<d.data.length;k+=2){const v=+d.data[k],n=parseInt(d.data[k+1],36);t.fill(v,i,i+n);i+=n}
  const sc=3;return{name:d.name||'Custom map',w:d.w*sc,h:d.h*sc,npcs:Math.min(20,Math.max(4,d.npcs||17)),seed:9973,style:'custom',custom:{w:d.w,h:d.h,t},spawns:(d.nations||[]).map(n=>({name:n.name,x:n.coordinates[0]*sc+1,y:n.coordinates[1]*sc+1}))};
 }
+let MS={fired:0,blocked:0,shotDown:0,captured:0,loot:0,peak:0,hist:[],lastS:-1e9};
+function msTrack(){if(!g||g.watch||g.pick||g.over||!P||!P[0]||!P[0].placed||!landTotal)return;const pct=P[0].tiles/landTotal*100;if(pct>MS.peak)MS.peak=pct;if(g.t-MS.lastS>=5000){MS.lastS=g.t;MS.hist.push(pct);if(MS.hist.length>360)MS.hist=MS.hist.filter((_,k)=>k%2===0)}}
 function init(){
+ MS={fired:0,blocked:0,shotDown:0,captured:0,loot:0,peak:0,hist:[],lastS:-1e9};
  clearInterval(timer);testUsed=testGold;
  curMap=(!init.used&&loadCustom())||MAPS[Math.floor(Math.random()*MAPS.length)];init.used=true;
  if(curMap.name)curMap.name=String(curMap.name).replace(/[<>&"']/g,'').slice(0,40);
@@ -1559,7 +1569,7 @@ function drawMilitary(now,sc,ox,oy){
    const gr=cx.createLinearGradient(sx,sy,ix,iy);gr.addColorStop(0,'rgba(200,240,255,0)');gr.addColorStop(1,'rgba(200,240,255,.85)');cx.strokeStyle=gr;cx.lineWidth=2;cx.lineCap='round';cx.beginPath();cx.moveTo(sx,sy);cx.quadraticCurveTo((sx+ix)/2,(sy+iy)/2-14*e,ix,iy);cx.stroke();
    cx.fillStyle='#eaffff';cx.beginPath();cx.arc(ix,iy,2.4,0,7);cx.fill();cx.fillStyle='rgba(140,235,255,.35)';cx.beginPath();cx.arc(ix,iy,6,0,7);cx.fill()}
   // smoke puffs left behind along the path: they swell, drift and fade
-  for(let k=1;k<=16;k++){const tf=f-k*.035;if(tf<=0)break;const[px,py]=pos(tf),age=k/16,sw=Math.sin(now/300+k*1.7)*2*age;cx.fillStyle='rgba(236,236,230,'+(.55*(1-age))+')';cx.beginPath();cx.arc(px+sw,py-age*8,2.5+age*9,0,7);cx.fill()}
+  for(let k=1;k<=(LOWFX?0:16);k++){const tf=f-k*.035;if(tf<=0)break;const[px,py]=pos(tf),age=k/16,sw=Math.sin(now/300+k*1.7)*2*age;cx.fillStyle='rgba(236,236,230,'+(.55*(1-age))+')';cx.beginPath();cx.arc(px+sw,py-age*8,2.5+age*9,0,7);cx.fill()}
   // launch flash
   if(f<.08){const a=1-f/.08;cx.fillStyle='rgba(255,220,150,'+(.7*a)+')';cx.beginPath();cx.arc(X(m.x0),Y(m.y0),6+18*(1-a),0,7);cx.fill()}
   cx.lineCap='round';const glow=m.owner===0&&SKIN.trail!=='classic',TN=14;if(glow)cx.shadowBlur=8;
@@ -1592,21 +1602,22 @@ function drawMilitary(now,sc,ox,oy){
   const R=Math.max(10,b.r*sc),bc=skinBlast(((b.own!==undefined&&skinOf(b.own))||{}).blast||'classic');
   if(big){ // scorched crater that lingers and fades
    const sa=.5*(1-t/life),gr=cx.createRadialGradient(x,y,0,x,y,R*.85);gr.addColorStop(0,'rgba(18,12,8,'+sa+')');gr.addColorStop(.6,'rgba(30,20,12,'+sa*.7+')');gr.addColorStop(1,'rgba(30,20,12,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,R*.85,0,7);cx.fill();
-   if(t>250&&t<3600){const sp=(t-250)/3350;for(let q=0;q<7;q++){const ph=Math.min(1,sp*1.25+q*.05),ox2=(skinHash(sd,q+20)-.5)*R*.9,rr=R*(.18+ph*.34);cx.fillStyle='rgba(70,66,62,'+(.38*(1-ph))+')';cx.beginPath();cx.arc(x+ox2+ph*R*.25,y-ph*R*.85-q*2,rr,0,7);cx.fill()}}}
+   if(!LOWFX&&t>250&&t<3600){const sp=(t-250)/3350;for(let q=0;q<7;q++){const ph=Math.min(1,sp*1.25+q*.05),ox2=(skinHash(sd,q+20)-.5)*R*.9,rr=R*(.18+ph*.34);cx.fillStyle='rgba(70,66,62,'+(.38*(1-ph))+')';cx.beginPath();cx.arc(x+ox2+ph*R*.25,y-ph*R*.85-q*2,rr,0,7);cx.fill()}}}
   const fd=big?800:500;
   if(t<fd){const p=t/fd,rr=R*(.22+.78*artEase(p)),al=1-p*p,gr=cx.createRadialGradient(x,y,0,x,y,rr);
    gr.addColorStop(0,'rgba(255,252,230,'+al+')');gr.addColorStop(.35,'rgba('+bc[3]+','+bc[4]+','+bc[5]+','+al+')');gr.addColorStop(.75,'rgba('+bc[0]+','+bc[1]+','+bc[2]+','+al*.85+')');gr.addColorStop(1,'rgba('+Math.round(bc[0]*.5)+','+Math.round(bc[1]*.3)+','+Math.round(bc[2]*.3)+',0)');
    cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,rr,0,7);cx.fill()}
   if(t<130){const q=t/130;cx.fillStyle='rgba(255,255,255,'+(.9*(1-q))+')';cx.beginPath();cx.arc(x,y,R*(.3+q*.8),0,7);cx.fill()}
   const sw=big?1000:650;if(t<sw){const p=t/sw;cx.strokeStyle='rgba(255,255,255,'+(.75*(1-p))+')';cx.lineWidth=4*(1-p)+.6;cx.beginPath();cx.arc(x,y,R*(.3+1.3*artEase(p)),0,7);cx.stroke()}
-  const dbt=big?1100:700;if(t<dbt){const p=t/dbt,n=big?18:8;cx.lineCap='round';for(let q=0;q<n;q++){const an=skinHash(sd,q)*6.283,sp=.45+skinHash(q,sd+3)*.9,d=R*(.25+1.15*artEase(p)*sp),fx=x+Math.cos(an)*d,fy=y+Math.sin(an)*d*.8-Math.sin(Math.PI*p)*R*.35*sp;
+  const dbt=big?1100:700;if(t<dbt){const p=t/dbt,n=LOWFX?(big?6:3):big?18:8;cx.lineCap='round';for(let q=0;q<n;q++){const an=skinHash(sd,q)*6.283,sp=.45+skinHash(q,sd+3)*.9,d=R*(.25+1.15*artEase(p)*sp),fx=x+Math.cos(an)*d,fy=y+Math.sin(an)*d*.8-Math.sin(Math.PI*p)*R*.35*sp;
     cx.strokeStyle=(b.own===0&&SKIN.blast==='gold')?'rgba(255,240,170,'+(1-p)+')':'rgba(255,'+(170+Math.round(60*skinHash(q,7)))+',90,'+(1-p)+')';cx.lineWidth=big?2:1.4;cx.beginPath();cx.moveTo(fx,fy);cx.lineTo(fx-Math.cos(an)*(big?7:4),fy-Math.sin(an)*(big?6:3));cx.stroke()}}
  }
  cx.restore();
 }
 // ---- Hit feedback, capture banner, minimap (screen-only: none of this touches the match rules) ----
+let LOWFX=(()=>{let v=null;try{v=localStorage.getItem('mf_lowfx')}catch(_){}if(v===null)return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches||((typeof navigator==='object'&&navigator.deviceMemory)||8)<=2;return v==='1'})();
 let shakeT=0,shakeM=0;
-function shake(m){if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;shakeM=Math.max(shakeM,m);shakeT=performance.now()}
+function shake(m){if(LOWFX)return;if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;shakeM=Math.max(shakeM,m);shakeT=performance.now()}
 function shakeStep(now){if(!shakeM)return;const el=document.getElementById('cv'),a=(now-shakeT)/420;if(a>=1){shakeM=0;el.style.transform='';return}const k=shakeM*(1-a);el.style.transform='translate('+((Math.random()-.5)*2*k).toFixed(1)+'px,'+((Math.random()-.5)*2*k).toFixed(1)+'px) scale(1.014)'}
 function hitFlash(){const e=document.getElementById('hitFlash');if(!e)return;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
 function banner(top,name,sub){const e=document.getElementById('banner');if(!e||!e.children||e.children.length<3)return;e.children[0].textContent=top;e.children[1].textContent=name;e.children[2].textContent=sub;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
@@ -1634,7 +1645,7 @@ function loop(){
   const sc=dt*SPD/TICK;
   attacks=attacks.filter(A=>{const go=stepAttack(A,sc);if(!go&&P[A.a].alive)P[A.a].troops+=Math.max(0,A.troops);return go});
  }
- if(!MP&&g&&!g.over&&!g.pick&&!paused){stepMilitary(dt);stepEconomy(dt)}
+ if(!MP&&g&&!g.over&&!g.pick&&!paused){stepMilitary(dt);stepEconomy(dt);msTrack()}
  if(dirty||camTw||spawnRing||toasts.length||fading.size||changed.length||boats.length||missiles.length||drones.length||FPV.on||blasts.length||trains.length||ships.length||warships.length||subs.length||cityAnim){dirty=false;render()}
  requestAnimationFrame(loop);
 }
@@ -1676,12 +1687,28 @@ function end(leader){
  // rewards are paid by the server (multiplayer: from its own result; solo: capped per day); shown once confirmed
  const rwMsg='Working out your rewards\u2026';
  const sec=Math.floor(g.t/1000),list=rows.slice(0,8);if(!list.includes(me))list.push(me);
+ const hs=MS.hist.length>1?MS.hist.concat([me.tiles/landTotal*100]):[0,me.tiles/landTotal*100],hm=Math.max(1,...hs),pts=hs.map((v,k)=>(k/(hs.length-1)*300).toFixed(1)+','+(52-v/hm*48).toFixed(1)).join(' ');
+ const statList=[['Peak land',Math.max(MS.peak,me.tiles/landTotal*100).toFixed(1)+'%'],['Nations captured',MS.captured],['Gold looted',fmt(MS.loot)],['Missiles fired',MS.fired],['Stopped by enemy SAMs',MS.blocked],['Shot down by your SAMs',MS.shotDown]];
+ const statsHtml='<div class="end-stats">'+statList.map(([a,b])=>'<div><b>'+b+'</b><span>'+a+'</span></div>').join('')+'</div><svg class="end-spark" viewBox="0 0 300 54" preserveAspectRatio="none" role="img" aria-label="Your share of land over the match"><polyline points="0,53 '+pts+' 300,53" fill="rgba(185,245,92,.14)" stroke="none"/><polyline points="'+pts+'" fill="none" stroke="#b9f55c" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+ window.__endData={title,map:curMap.name,time:Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),rank,of:rows.length,stats:statList,hist:hs,hm};
  $('#end').innerHTML='<h2>'+title+'</h2><p class="note" style="margin:0 0 6px">'+curMap.name+' · '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+' · '+diffKey+' AI · you finished #'+rank+' of '+rows.length+'</p><p class="note" id="endRw" style="margin:0 0 8px;color:var(--lime)">'+rwMsg+'</p>'+stakeEnd(rank===1)+(/^https:\/\//.test(window.MF_COMMUNITY||'')?'<p style="margin:0 0 10px"><a href="'+String(window.MF_COMMUNITY).replace(/[&<>"']/g,'')+'" target="_blank" rel="noopener" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#5865f2;color:#fff;font-weight:700;text-decoration:none">Join the community for multiplayer tests</a></p>':'')+
-  '<table><thead><tr><th>#</th><th>Nation</th><th>Land</th><th>Troops</th></tr></thead><tbody>'+
+  statsHtml+'<table><thead><tr><th>#</th><th>Nation</th><th>Land</th><th>Troops</th></tr></thead><tbody>'+
   list.map(p=>'<tr'+(p===me?' style="color:var(--gold);font-weight:700"':'')+'><td>'+(rows.indexOf(p)+1)+'</td><td><i class="sw" style="background:'+PAL[p.id]+'"></i>'+p.name+(p.alive?'':' (out)')+'</td><td>'+(p.tiles/landTotal*100).toFixed(1)+'%</td><td>'+fmt(p.troops)+'</td></tr>').join('')+
-  '</tbody></table><button class="end-btn" onclick="document.getElementById(\'end\').style.display=\'none\';init()">New match</button>';
+  '</tbody></table><button class="end-btn" onclick="document.getElementById(\'end\').style.display=\'none\';init()">New match</button><button class="end-btn alt" onclick="shareCard()">Save result image</button>';
  $('#end').style.display='block';
  endReward(won?1:0,rank<=3?1:0,me.tiles/landTotal*100,sec,xpGain,lv0);
+}
+
+function shareCard(){
+ const d=window.__endData;if(!d)return;const c=document.createElement('canvas');c.width=1200;c.height=630;const x=c.getContext('2d');
+ x.fillStyle='#0b1724';x.fillRect(0,0,1200,630);
+ x.fillStyle='#b9f55c';x.fillRect(60,56,64,64);x.fillStyle='#07110d';x.font='800 50px Barlow Condensed,Arial Narrow,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('M',92,90);
+ x.textAlign='left';x.fillStyle='#fff';x.font='800 40px Barlow Condensed,Arial Narrow,sans-serif';x.fillText('MONEYFRONT',144,90);
+ x.fillStyle='#b9f55c';x.font='800 58px Barlow Condensed,Arial Narrow,sans-serif';let t=d.title;while(x.measureText(t).width>1080&&t.length>10)t=t.slice(0,-2);x.fillText(t,60,196);
+ x.fillStyle='rgba(255,255,255,.75)';x.font='500 26px DM Sans,Arial,sans-serif';x.fillText(d.map+', '+d.time+', finished #'+d.rank+' of '+d.of,60,250);
+ d.stats.forEach(([a,b],k)=>{const cx2=60+(k%3)*366,cy=300+Math.floor(k/3)*110;x.fillStyle='rgba(255,255,255,.06)';x.beginPath();x.roundRect(cx2,cy,346,94,8);x.fill();x.fillStyle='#b9f55c';x.font='800 44px Barlow Condensed,Arial Narrow,sans-serif';x.fillText(String(b),cx2+20,cy+38);x.fillStyle='rgba(255,255,255,.75)';x.font='500 20px DM Sans,Arial,sans-serif';x.fillText(a,cx2+20,cy+74)});
+ x.strokeStyle='#b9f55c';x.lineWidth=4;x.lineJoin='round';x.beginPath();d.hist.forEach((v,k)=>{const px=60+k/(d.hist.length-1)*1080,py=600-v/d.hm*60;k?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+ c.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='moneyfront-result.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/png');
 }
 
 // ---- Nation menu: alliances and gifts ----
@@ -2252,6 +2279,7 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.t
 // distance from the top of the command dock to the bottom of the window
 let dockPx=150,topPx=52;function setDockVar(){{const t=document.getElementById('hudTop');if(t)topPx=Math.max(40,Math.round(t.getBoundingClientRect().bottom))}const d=document.querySelector('.hud-send');if(!d||!d.offsetHeight||d.style.display==='none')return;dockPx=Math.max(0,innerHeight-d.getBoundingClientRect().top);document.documentElement.style.setProperty('--dockH',dockPx+'px');_hudAt=0}
 addEventListener('resize',()=>{dirty=true;setDockVar()});
+{const b=document.getElementById('fxq');if(b&&b.addEventListener){const set=()=>{b.textContent=LOWFX?'FX low':'FX high';b.setAttribute('aria-pressed',String(!LOWFX))};set();b.addEventListener('click',()=>{LOWFX=!LOWFX;try{localStorage.setItem('mf_lowfx',LOWFX?'1':'0')}catch(_){}set();dirty=true;flash(LOWFX?'Effects: low. Less smoke and debris, no screen shake.':'Effects: high.')})}}
 {const mini=document.getElementById('mini');let down=false;mini.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();down=true;try{mini.setPointerCapture(e.pointerId)}catch(_){}miniJump(e)});mini.addEventListener('pointermove',e=>{if(down)miniJump(e)});const up=()=>{down=false};mini.addEventListener('pointerup',up);mini.addEventListener('pointercancel',up)}
 try{new ResizeObserver(setDockVar).observe(document.querySelector('.hud-send'))}catch(_){}
 setTimeout(setDockVar,0);
