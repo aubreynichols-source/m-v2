@@ -2044,78 +2044,186 @@ function drawDrones(now,sc,ox,oy){
   cx.fillStyle='rgba(0,0,0,.22)';cx.beginPath();cx.ellipse(x,y,8*z,3*z,0,0,7);cx.fill();
   cx.save();cx.translate(x,y-lift);cx.rotate(d.h);cx.scale(z,z);artDrone(cx,PAL[d.owner],now,(d.tx%7)/7);cx.restore()}
 }
-// ---- Drone feed: first-person view from a drone, styled like a body-camera recording ----
-const FPV={on:false,d:null,x:0,y:0,h:0,roll:0,st:0,dv:0,fuel:0,tx:0,ty:0,t0:0,lost:0,keys:{l:false,r:false},cv:null,id:'',noise:null};
-function myDrone(){for(let k=drones.length-1;k>=0;k--)if(drones[k].owner===0&&!drones[k].dv)return drones[k];return null}
-function fpvCtl(o){const d=FPV.d;if(!d)return;if(MP){if(MP.sock&&d._u!==undefined)MP.sock.emit('c',Object.assign({t:'dctl',u:d._u},o))}else droneCtl(P[0],d,o)}
-function fpvEnter(d){
- if(!d||FPV.on)return;if(typeof closeMenu==='function')closeMenu();if(mode)setMode(null);
- if(!FPV.cv){FPV.cv=document.createElement('canvas');FPV.cv.width=1280;FPV.cv.height=768;
-  FPV.noise=document.createElement('canvas');FPV.noise.width=FPV.noise.height=128;const n=FPV.noise.getContext('2d'),im=n.createImageData(128,128);for(let i=0;i<im.data.length;i+=4){const v=(Math.random()*255)|0;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=17}n.putImageData(im,0,0)}
- FPV.on=true;FPV.d=d;FPV.x=d.x;FPV.y=d.y;FPV.h=d.h;FPV.roll=0;FPV.st=0;FPV.dv=0;FPV.lost=0;FPV.t0=performance.now();FPV.keys.l=FPV.keys.r=false;
- FPV.id='X'+String(60000000+((d.tx*7919+d.ty*104729+(g.t|0))%39999999)).slice(0,8);
- document.body.classList.add('fpv');fpvCtl({man:1,st:0});sfx('launch');dirty=true}
-function fpvExit(){
- if(!FPV.on)return;const d=FPV.d;if(d&&drones.indexOf(d)>=0&&!d.dv)fpvCtl({man:0,st:0});
- FPV.on=false;FPV.d=null;document.body.classList.remove('fpv');terrKey='';dirty=true}
-function fpvDive(){const d=FPV.d;if(FPV.on&&d&&drones.indexOf(d)>=0&&!d.dv){fpvCtl({dv:1});sfx('launch')}}
-function fpvPtr(e,down){
- const fx=e.clientX/innerWidth;
- if(down){if(e.clientX<170&&e.clientY<64){fpvExit();return}if(fx<.3)FPV.keys.l=true;else if(fx>.7)FPV.keys.r=true;else FPV.tap=true}
- else{FPV.keys.l=FPV.keys.r=false;if(FPV.tap&&fx>=.3&&fx<=.7)fpvDive();FPV.tap=false}}
-addEventListener('keydown',e=>{
- if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!g||g.pick||g.over)return;const k=e.key.toLowerCase();
- if(!FPV.on){if(k==='v'){const d=myDrone();if(d){e.preventDefault();fpvEnter(d)}else flash('No drone in the air. Build a factory, then launch one with D.')}return}
- e.stopImmediatePropagation();
- if(k==='a'||k==='arrowleft'){FPV.keys.l=true;e.preventDefault()}else if(k==='d'||k==='arrowright'){FPV.keys.r=true;e.preventDefault()}
- else if(k===' '||k==='enter'){e.preventDefault();fpvDive()}else if(k==='v'||k==='escape'){e.preventDefault();fpvExit()}
-},true);
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='a'||k==='arrowleft')FPV.keys.l=false;if(k==='d'||k==='arrowright')FPV.keys.r=false});
-addEventListener('blur',()=>{FPV.keys.l=FPV.keys.r=false});
-function drawFpv(now){
- const dpr=window.devicePixelRatio||1,vw=innerWidth,vh=innerHeight,d=FPV.d,live=!!d&&drones.indexOf(d)>=0,dtf=Math.min(100,frameDt||16);
- if(live){FPV.x+=(d.x-FPV.x)*(MP?Math.min(1,dtf/120):1);FPV.y+=(d.y-FPV.y)*(MP?Math.min(1,dtf/120):1);const da=((d.h-FPV.h+Math.PI*3)%(Math.PI*2))-Math.PI;FPV.h+=da*Math.min(1,dtf/(MP?160:60));FPV.dv=d.dv||0;FPV.fuel=d.fuel;FPV.tx=d.tx;FPV.ty=d.ty;FPV.man=d.man}
- else if(!FPV.lost)FPV.lost=now;
- if(FPV.lost&&now-FPV.lost>1250){const i=Math.max(0,Math.min(H-1,Math.round(FPV.y)))*W+Math.max(0,Math.min(W-1,Math.round(FPV.x)));fpvExit();jumpTo(i);return false}
- if((g&&g.over)||!P[0].alive){fpvExit();return false}
- const st=live&&!FPV.dv?(FPV.keys.r?1:0)-(FPV.keys.l?1:0):0;if(st!==FPV.st){FPV.st=st;if(live)fpvCtl({st})}
- FPV.roll+=(st*.17-FPV.roll)*Math.min(1,dtf/170);
- const dive=FPV.dv>0?Math.min(1,FPV.dv/DRONE_DIVE):0,ch=Math.cos(FPV.h),sh=Math.sin(FPV.h);
- // 1. the ground ahead, turned so the drone's heading points up
- const R=FPV.cv,rc=R.getContext('2d'),RW=R.width,RH=R.height,FAR=165,z=(RH-10)/FAR,FOV=.85;
- rc.setTransform(1,0,0,1,0,0);rc.fillStyle='#1b4470';rc.fillRect(0,0,RW,RH);
- rc.translate(RW/2,RH-6);rc.rotate(-FPV.h-Math.PI/2);rc.scale(z,z);rc.translate(-FPV.x-.5,-FPV.y-.5);
- rc.imageSmoothingEnabled=true;rc.drawImage(terrCv,0,0,W,H);rc.drawImage(off,0,0,W,H);
- if(live&&!FPV.dv){const p=.5+.5*Math.sin(now/170);rc.strokeStyle='rgba(255,70,50,'+(.6+.4*p)+')';rc.lineWidth=1.4;rc.beginPath();rc.arc(FPV.tx+.5,FPV.ty+.5,DRONE_R,0,7);rc.stroke();rc.lineWidth=.8;rc.beginPath();rc.arc(FPV.tx+.5,FPV.ty+.5,DRONE_R*1.9,0,7);rc.stroke()}
- // 2. perspective: one thin strip of that ground per pair of screen rows
- cx.setTransform(dpr,0,0,dpr,0,0);cx.imageSmoothingEnabled=true;
- const shake=live?1:0,bob=Math.sin(now/310)*2.2*shake+Math.sin(now/97)*.8*shake,rollNow=FPV.roll+Math.sin(now/530)*.006*shake;
- const hy=vh*(.4-dive*1.05)+bob,K=9*(vh*.6)*(1-dive*.8);
- const sky=cx.createLinearGradient(0,0,0,Math.max(1,hy));sky.addColorStop(0,'#3d5567');sky.addColorStop(1,'#a9bcc0');cx.fillStyle=sky;cx.fillRect(0,0,vw,vh);
- cx.save();cx.translate(vw/2,vh/2);cx.rotate(rollNow);cx.scale(1.16,1.16);cx.translate(-vw/2,-vh/2);
- cx.fillStyle='#a9bcc0';cx.fillRect(-vw*.2,hy-2,vw*1.4,vh);
- const step=2,yTop=Math.max(-vh*.1,hy+K/FAR);
- for(let y=Math.ceil(yTop);y<vh*1.12;y+=step){const dist=K/(y-hy);if(dist>FAR||dist<=0)continue;const hw=dist*FOV*z;cx.drawImage(R,RW/2-hw,RH-6-dist*z,hw*2,Math.max(1,z*dist*step/(y-hy)*.5),-vw*.1,y,vw*1.2,step+.6)}
- {const hz=cx.createLinearGradient(0,hy,0,hy+(vh-hy)*.42);hz.addColorStop(0,'rgba(169,188,192,.96)');hz.addColorStop(.35,'rgba(169,188,192,.5)');hz.addColorStop(1,'rgba(169,188,192,0)');cx.fillStyle=hz;cx.fillRect(-vw*.2,hy-2,vw*1.4,(vh-hy)*.42+2)}
- // 3. buildings and other aircraft stand up from the ground
- const proj=(wx,wy)=>{const dx=wx-FPV.x,dy=wy-FPV.y,f=dx*ch+dy*sh,l=-dx*sh+dy*ch;return f>1.5?{f,l,x:vw/2+(l/(f*FOV))*.6*vw,y:hy+K/f,s:.6*vw/(f*FOV)}:{f,l}};
- const bb=[];for(const u of units){const q=proj(u.x,u.y);if(q.s&&q.f<FAR*.9&&Math.abs(q.l)<q.f*FOV*1.15)bb.push([q,u])}
+// ---- Camera feeds: first-person views (drone, missile nose cam, MLRS battery cam) over 3D terrain, styled like a body-camera recording ----
+const FPV={on:false,mode:'drone',d:null,m:null,u:null,x:0,y:0,h:0,roll:0,st:0,dv:0,fuel:0,tx:0,ty:0,t0:0,lost:0,keys:{l:false,r:false},cv:null,id:'',noise:null,cz:0,f:0,end:'',shot:null,ch:0,cp:0,trk:null,ex:0,ey:0};
+// -- Terrain renderer: the height map is ray-cast column by column (voxel-space style) into a small buffer, then scaled up.
+// Everything here is built lazily from the camera code, so nothing touches a canvas at load time (the server runs this file headless).
+const FT={key:null,hs:null,lt:null,feat:null,den:null,col:null,nz:null,hash:null,img:null,u32:null,RW:0,RH:0,zs:new Float32Array(660),fg:new Float32Array(660),NS:0,yrec:null,NB:84,colT:0,q:1,ms:0,fr:0,HS:15,FAR:165,M:1.2,sc:1,x0:0,y0:0,dry:false};
+function ftTables(){
+ if(FT.nz)return;let s=90210;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,acc=new Float32Array(65536),sm=t=>t*t*(3-2*t);
+ for(const[p,a]of[[8,.46],[16,.3],[32,.24]]){const G=new Float32Array(p*p),cell=256/p;for(let i=0;i<p*p;i++)G[i]=rnd();
+  for(let y=0;y<256;y++){const fy=y/cell,iy=fy|0,ty=sm(fy-iy),y0=(iy%p)*p,y1=((iy+1)%p)*p;for(let x=0;x<256;x++){const fx=x/cell,ix=fx|0,tx=sm(fx-ix),x0=ix%p,x1=(ix+1)%p,A=G[y0+x0],B=G[y0+x1],C=G[y1+x0],D=G[y1+x1];acc[y*256+x]+=a*(A+(B-A)*tx+(C-A)*ty+(A-B-C+D)*tx*ty)}}}
+ const nz=new Uint8Array(65536),hash=new Uint8Array(65536);for(let i=0;i<65536;i++){nz[i]=Math.max(0,Math.min(255,(acc[i]-.5)*1.7*255+128));hash[i]=(rnd()*256)|0}
+ FT.nz=nz;FT.hash=hash}
+// height (in tiles) of the ground at a map position, smoothly interpolated; water is 0
+function ftH(x,y){const hs=FT.hs;if(!hs||FT.key!==elG)return 0;if(!(x>=0&&y>=0&&x<W-1&&y<H-1))return 0;const ix=x|0,iy=y|0,fx=x-ix,fy=y-iy,i=iy*W+ix,a=hs[i],b=hs[i+1],c=hs[i+W],d=hs[i+W+1];return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy}
+// once per map: exaggerated heights, sun light with cast shadows, where trees and rocks stand
+function ftBuild(){
+ ftTables();const N=W*H,raw=new Float32Array(N),tmp=new Float32Array(N),hs=new Float32Array(N),HS=FT.HS,span=Math.max(.001,emaxG-thrG);
+ const wat=i=>voidT[i]||elG[i]<=thrG;
+ // the map's own elevation, steepened, plus ridges: rolling ground on the plains, sharp crests in the mountains
+ const sd=((curMap&&curMap.seed)||7)%100000,rA=noise(sd+211,Math.round(W/30),Math.round(H/30)),rB=noise(sd+223,Math.round(W/12),Math.round(H/12)),rC=noise(sd+229,Math.round(W/5),Math.round(H/5));
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(wat(i)){raw[i]=0;continue}
+  const h=Math.min(1,(elG[i]-thrG)/span),u=x/W,v=y/H,a=1-Math.abs(2*rA(u,v)-1),b=1-Math.abs(2*rB(u,v)-1),mt=Math.max(0,Math.min(1,(h-.3)/.45)),m2=mt*mt*(3-2*mt),sh=Math.min(1,h*9);
+  raw[i]=.22+HS*Math.pow(h,1.5)+sh*(a*a*(1.3+7*m2)+b*b*(.7+3.2*m2)+(rC(u,v)-.5)*(.5+1.2*m2))}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;tmp[i]=(raw[x>0?i-1:i]+raw[i]*2+raw[x<W-1?i+1:i])*.25}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;hs[i]=wat(i)?0:Math.max(.12,(tmp[y>0?i-W:i]+tmp[i]*2+tmp[y<H-1?i+W:i])*.25)}
+ const lt=new Uint8Array(N),feat=new Uint8Array(N),den=new Uint8Array(N),shw=tmp,style=curMap&&curMap.style,dry=style==='dry',fN=noise(((curMap&&curMap.seed)||7)%100000+41,46,29);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,gx=(hs[x<W-1?i+1:i]-hs[x>0?i-1:i])*.5,gy=(hs[y<H-1?i+W:i]-hs[y>0?i-W:i])*.5;
+  let l=.5+Math.max(0,(.6*gx+.55*gy+.58)/Math.sqrt(gx*gx+gy*gy+1))*.95;
+  const up=x>0&&y>0?shw[i-W-1]-.95:0;if(up>hs[i]+.08)l*=1-Math.min(.34,(up-hs[i])*.25);shw[i]=Math.max(hs[i],up);
+  lt[i]=Math.min(255,l*120);
+  if(hs[i]>0){const t=terr[i],v=Math.max(0,Math.min(1,(fN(x/W,y/H)-.36)*3.4));feat[i]=t+1;den[i]=t===0?(18+v*150)*(dry?.3:1):t===1?20+v*60:30}}
+ FT.hs=hs;FT.lt=lt;FT.feat=feat;FT.den=den;FT.dry=dry;FT.col=new Uint8ClampedArray(N*3);FT.key=elG;ftColor(0,0,W-1,H-1)}
+// ground colour per tile: terrain tinted with the owner's colour, dark borders between owners, then lit. Redone around the camera a few times a second.
+function ftColor(x0,y0,x1,y1){
+ const col=FT.col,lt=FT.lt,den=FT.den,GREY=[120,120,120];x0=Math.max(0,x0|0);y0=Math.max(0,y0|0);x1=Math.min(W-1,x1|0);y1=Math.min(H-1,y1|0);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x,q=i*3,o=owner[i];let r=base[q],gg=base[q+1],b=base[q+2];
+  if(o===WATER){const l=Math.min(1,lt[i]/124);r*=l;gg*=l;b*=l}
+  else{if(o<WATER){const c=PALRGB[o]||GREY;let k=.5,m=1;if((x>0&&owner[i-1]!==o)||(x<W-1&&owner[i+1]!==o)||(y>0&&owner[i-W]!==o)||(y<H-1&&owner[i+W]!==o)){k=.92;m=.46}r=(r+(c[0]-r)*k)*m;gg=(gg+(c[1]-gg)*k)*m;b=(b+(c[2]-b)*k)*m}
+   const l=lt[i]/120*(1-den[i]*.0008);r*=l;gg*=l;b*=l}
+  col[q]=r;col[q+1]=gg;col[q+2]=b}}
+// One frame of ground. cam at (camX,camY) cz tiles up, heading (ch,sh); hyI is the horizon row and F the focal length, both in buffer pixels.
+function ftRender(camX,camY,cz,ch,sh,hyI,F,now,ringX,ringY,ringR,ringA){
+ const RW=FT.RW,RH=FT.RH,u32=FT.u32,zs=FT.zs,fg=FT.fg,NS=FT.NS,yrec=FT.yrec,NB=FT.NB,hs=FT.hs,lt=FT.lt,col=FT.col,feat=FT.feat,den=FT.den,nz=FT.nz,hash=FT.hash;
+ const Wm=W-2,Hm=H-2,FAR=FT.FAR,TZ=typeof LOWFX!=='undefined'&&LOWFX?34:52,TG=1.6,ITG=1/TG,t=now*.001,W3=W*3,dry=FT.dry;
+ const t1=t*1.3,t2=t*.9,t3=t*2.1,t4=t*1.7,rO=ringR+.34,rI=ringR-.34,rO2=ringR*1.9+.22,rI2=ringR*1.9-.22,rMax=rO2*rO2;
+ u32.fill(0);
+ for(let c=0;c<RW;c++){
+  const lat=(c+.5-RW/2)/F,rdx=ch-sh*lat,rdy=sh+ch*lat,rb=c*NB;
+  let yb=RH,pr=0,pg=0,pb=0,pv=0,k=0,sol=0;
+  for(;k<NS;k++){
+   if(!(k&7))yrec[rb+(k>>3)]=yb;
+   const z=zs[k],wx=camX+rdx*z,wy=camY+rdy*z,pz=F/z;
+   let h=0,i=-1,fx=0,fy=0;
+   if(wx>=1&&wy>=1&&wx<Wm&&wy<Hm){const ix=wx|0,iy=wy|0;fx=wx-ix;fy=wy-iy;i=iy*W+ix;const a=hs[i],b=hs[i+1],cc=hs[i+W],d=hs[i+W+1];h=a+(b-a)*fx+(cc-a)*fy+(a-b-cc+d)*fx*fy}
+   if(hyI+(cz-h-1.4)*pz>=yb){pv=0;continue}
+   let r,g,b,so=0;
+   if(i<0){r=27;g=68;b=112}
+   else{const q=i*3,q2=q+W3,w11=fx*fy,w10=fx-w11,w01=fy-w11,w00=1-fx-fy+w11;
+    r=col[q]*w00+col[q+3]*w10+col[q2]*w01+col[q2+3]*w11;g=col[q+1]*w00+col[q+4]*w10+col[q2+1]*w01+col[q2+4]*w11;b=col[q+2]*w00+col[q+5]*w10+col[q2+2]*w01+col[q2+5]*w11}
+   if(h<.035){
+    // water: flat, two drifting ripple layers, a little sky in it at grazing angles, glints
+    const s=nz[(((wy*3.1+t1)&255)<<8)|((wx*3.1+t2)&255)]+nz[(((wy*8.3-t3)&255)<<8)|((wx*8.3+t4)&255)]-256,m=1+s*.0013,fr=Math.min(.5,.08+z*.0026);
+    r*=m;g*=m;b*=m;r+=(160-r)*fr;g+=(186-g)*fr;b+=(200-b)*fr;
+    if(s>46&&z<150){const gl=nz[(((wy*23.7+t3)&255)<<8)|((wx*23.7-t1)&255)];if(gl>168){const sp=(gl-168)*(s-46)*.03*(1-z/150);r+=sp;g+=sp;b+=sp}}
+    if(h>.008){const fo=Math.max(0,1-Math.abs(h-.02+Math.sin(t*1.6+wx*.7+wy*.5)*.006)*120)*.5;r+=(236-r)*fo;g+=(242-g)*fo;b+=(240-b)*fo}
+    h=0}
+   else{
+    // land: three scales of mottling so the ground is never a flat tint
+    const n1=nz[(((wy*4.7)&255)<<8)|((wx*4.7)&255)],n3=nz[(((wy*.83+91)&255)<<8)|((wx*.83+37)&255)];
+    let m=.78+n3*.001+n1*.0008;
+    if(z<70){m+=(nz[(((wy*21.3)&255)<<8)|((wx*21.3)&255)]-128)*.002*(1-z/70);if(z<12)m+=(nz[(((wy*83.1)&255)<<8)|((wx*83.1)&255)]-128)*.0022*(1-z/12)}
+    h+=(n1-128)*.0016*(h<1?h:1);
+    if(z<TZ){
+     // trees on grass, boulders on rock: little bumps that stand up from the ground
+     const cu=wx*TG,cv=wy*TG,iu=cu|0,iv=cv|0,hv=hash[((iv&255)<<8)|(iu&255)],ti=(((iv+.5)*ITG)|0)*W+(((iu+.5)*ITG)|0);
+     if(hv<den[ti]){const h2=hash[(((iv+57)&255)<<8)|((iu+131)&255)],ox=cu-iu-.5-((h2&15)-7.5)*.02,oy=cv-iv-.5-((h2>>4)-7.5)*.02,rr=.085+(hv&7)*.012,d2=ox*ox+oy*oy;
+      if(d2<rr){const rock=feat[ti]===3,fade=z>TZ-20?(TZ-z)/20:1,tt=rock?1-d2/rr:1-Math.sqrt(d2/rr),lg=(1-(ox+oy)*1.5)*(.55+.6*tt)*lt[ti]*.0085,kk=(tt>.25?1:tt*4)*fade;
+       h+=(rock?.2+(h2&7)*.035:.42+(h2&7)*.06)*tt*fade;so=fade>.5?1:0;
+       if(rock){r+=(r*.55+58*lg-r)*kk;g+=(g*.55+56*lg-g)*kk;b+=(b*.55+54*lg-b)*kk}
+       else if(dry){r+=(r*.2+80*lg-r)*kk;g+=(g*.2+84*lg-g)*kk;b+=(b*.2+42*lg-b)*kk}
+       else{r+=(r*.22+24*lg-r)*kk;g+=(g*.22+64*lg-g)*kk;b+=(b*.22+30*lg-b)*kk}
+       m=m*.4+.6}
+      else if(d2<rr*2.6&&ox+oy>0)m*=.76}
+     if(z>5&&z<44&&!so&&hash[(((wy*9.3)&255)<<8)|((wx*9.3)&255)]<22)m*=.82}
+    r*=m;g*=m;b*=m}
+   if(ringA>0){const dx=wx-ringX,dy=wy-ringY,dd=dx*dx+dy*dy;if(dd<rMax){const d=Math.sqrt(dd);if((d>rI&&d<rO)||d>rI2){r+=(255-r)*ringA;g+=(70-g)*ringA;b+=(50-b)*ringA}}}
+   const f=fg[k];r+=(169-r)*f;g+=(188-g)*f;b+=(192-b)*f;
+   if(r>255)r=255;if(g>255)g=255;if(b>255)b=255;
+   const ys=hyI+(cz-h)*pz,yt=ys<=0?0:ys|0;
+   if(yt>=yb){pv=0;continue}
+   const n=yb-yt;let p=(yb-1)*RW+c;
+   if(pv&&n>1&&!so&&!sol){const inv=1/n,dr=(r-pr)*inv,dg=(g-pg)*inv,db=(b-pb)*inv;let r2=pr,g2=pg,b2=pb;for(let j=0;j<n;j++){r2+=dr;g2+=dg;b2+=db;u32[p]=0xff000000|(b2<<16)|(g2<<8)|r2;p-=RW}}
+   else{const v=0xff000000|(b<<16)|(g<<8)|r;for(let j=0;j<n;j++){u32[p]=v;p-=RW}}
+   pr=r;pg=g;pb=b;pv=1;sol=so;yb=yt;if(yb<=0)break}
+  for(let kb=(k>>3)+1;kb<NB;kb++)yrec[rb+kb]=yb}
+}
+// The whole outside world for one camera: sky, ground, buildings, aircraft, missiles, name tags.
+// C = {x,y,z (tiles above sea level),h (heading),pitch (radians, negative looks down),roll,ring:{x,y,r,a},skip (an object not to draw)}.
+// over(proj) runs inside the rolled view for extra markers. proj(wx,wy,wz) gives screen x,y and scale s (px per tile) at distance f.
+function fpvScene(now,C,over){
+ const dpr=window.devicePixelRatio||1,vw=innerWidth,vh=innerHeight,FOV=.85,Fx=.6*vw/FOV,low=typeof LOWFX!=='undefined'&&LOWFX;
+ if(FT.key!==elG)ftBuild();
+ const ch=Math.cos(C.h),sh=Math.sin(C.h),hy=vh/2+Fx*Math.tan(Math.max(-1.25,Math.min(1.1,C.pitch))),gU=ftH(C.x+.5,C.y+.5),alt=Math.max(.3,C.z-gU);
+ // how far to draw: further from high up, so the ground always runs out into the haze at the horizon
+ const FAR=FT.FAR=Math.max(165,Math.min(560,165+(alt-5)*9));
+ if(now-FT.colT>(low?420:210)){FT.colT=now;const R=FAR+16;ftColor(C.x-R,C.y-R,C.x+R,C.y+R)}
+ // buffer: wide enough that the rolled, 1.16x view is covered into its corners
+ const M=Math.max((vw*.49+vh*.0995)/(.58*vw),(vh*.49+vw*.0995)/(.58*vh))+.03,bud=(low?62000:176000)*FT.q,RW=Math.max(96,Math.min(Math.round(vw*M*dpr),Math.round(Math.sqrt(bud*vw/vh)))),RH=Math.max(64,Math.round(RW*vh/vw));
+ if(RW!==FT.RW||RH!==FT.RH||!FT.img){FT.RW=RW;FT.RH=RH;FPV.cv.width=RW;FPV.cv.height=RH;FT.img=FPV.cv.getContext('2d').createImageData(RW,RH);FT.u32=new Uint32Array(FT.img.data.buffer);FT.yrec=new Int16Array(RW*FT.NB)}
+ const s=RW/(M*vw),F=Fx*s,x0=-(M-1)/2*vw,y0=-(M-1)/2*vh,hyI=(hy-y0)*s;
+ {const zs=FT.zs,fg=FT.fg,gr=low?.021:.0135,f0=FAR*.1,f1=1/(FAR-f0);let z=Math.max(.3,Math.min(60,hyI<RH?alt*F/(RH-hyI)*.5:.3)),k=0;
+  const nr=(low?5:3)/(alt*F);for(;k<640&&z<FAR;k++){zs[k]=z;const f=Math.max(0,(z-f0)*f1);fg[k]=f*Math.sqrt(f);z+=Math.max(.012,Math.min(Math.max(.1,z*gr),nr*z*z))}
+  zs[k]=FAR;fg[k]=1;FT.NS=k+1}
+ const t0=performance.now(),rg=C.ring;
+ ftRender(C.x+.5,C.y+.5,C.z,ch,sh,hyI,F,now,rg?rg.x+.5:0,rg?rg.y+.5:0,rg?rg.r:1,rg?rg.a:0);
+ FPV.cv.getContext('2d').putImageData(FT.img,0,0);
+ // keep the frame rate: if the ground takes too long on this machine, draw it smaller
+ FT.ms+=(performance.now()-t0-FT.ms)*.08;if(++FT.fr>=40){FT.fr=0;if(FT.ms>10.5&&FT.q>.4)FT.q*=.84;else if(FT.ms<4.5&&FT.q<1)FT.q=Math.min(1,FT.q*1.1)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='low';
+ const sky=cx.createLinearGradient(0,Math.min(0,hy-vh*.9),0,Math.max(1,hy));sky.addColorStop(0,'#3d5567');sky.addColorStop(1,'#a9bcc0');cx.fillStyle=sky;cx.fillRect(0,0,vw,vh);
+ cx.save();cx.translate(vw/2,vh/2);cx.rotate(C.roll);cx.scale(1.16,1.16);cx.translate(-vw/2,-vh/2);
+ // thin cloud bands so the sky has something in it when the camera looks up
+ if(hy>8){for(let k=0;k<9;k++){const az=k*.698+.3*Math.sin(k*5.1),da=((az-C.h+Math.PI*3)%(Math.PI*2))-Math.PI;if(Math.abs(da)>1.25)continue;const el=.07+.05*((k*7)%5),x=vw/2+Math.tan(da)*Fx+((now*.004*(1+k%3))%60),y=hy-el*Fx/Math.cos(da),w=Fx*(.34+.08*(k%4)),hh=Math.max(3,Fx*.016);
+   const gr=cx.createRadialGradient(x,y,0,x,y,w);gr.addColorStop(0,'rgba(236,242,242,.34)');gr.addColorStop(1,'rgba(236,242,242,0)');cx.save();cx.translate(0,y);cx.scale(1,hh/w);cx.translate(0,-y);cx.fillStyle=gr;cx.fillRect(x-w,y-w,w*2,w*2);cx.restore()}}
+ cx.fillStyle='#a9bcc0';cx.fillRect(-vw*.4,hy-1,vw*1.8,Math.max(0,vh*1.4-hy));
+ cx.drawImage(FPV.cv,x0,y0,M*vw,M*vh);
+ FT.sc=s;FT.x0=x0;FT.y0=y0;
+ const cxw=C.x,cyw=C.y,cz=C.z;
+ const proj=(wx,wy,wz)=>{const dx=wx-cxw,dy=wy-cyw,f=dx*ch+dy*sh,l=-dx*sh+dy*ch;if(wz===undefined)wz=ftH(wx+.5,wy+.5);return f>1.5?{f,l,x:vw/2+(l/f)*Fx,y:hy+Fx*(cz-wz)/f,s:Fx/f}:{f,l}};
+ // the screen row of the skyline made by all ground nearer than f, at screen x: things behind a ridge are hidden by it
+ const zs=FT.zs,NS=FT.NS,NB=FT.NB,yrec=FT.yrec;
+ const occ=(sx,f)=>{let c=((sx-x0)*s)|0;c=c<0?0:c>=RW?RW-1:c;let a=0,b=NS-1;while(a<b){const m=(a+b+1)>>1;if(zs[m]<=f)a=m;else b=m-1}return yrec[c*NB+(a>>3)]/s+y0};
+ proj.occ=occ;proj.hy=hy;proj.Fx=Fx;
+ // buildings stand on the ground, cut off by any hill in front of them
+ const bb=[];for(const u of units){const q=proj(u.x,u.y);if(q.s&&q.f<FAR*.9&&Math.abs(q.l)<q.f*FOV*1.25)bb.push([q,u])}
  bb.sort((a,b)=>b[0].f-a[0].f);
- for(const[q,u]of bb){const S=Math.min(vh*.9,q.s*9),sp=sprite(u.type,u.owner,20),fade=Math.min(1,(FAR*.9-q.f)/40);cx.globalAlpha=fade;
-  cx.fillStyle='rgba(0,0,0,.28)';cx.beginPath();cx.ellipse(q.x,q.y,S*.42,S*.1,0,0,7);cx.fill();cx.drawImage(sp,q.x-S/2,q.y-S*.92,S,S);
-  if(u.type==='mlrs'&&u.owner!==0&&u.am>0){cx.strokeStyle='rgba(255,70,50,.9)';cx.lineWidth=2;cx.strokeRect(q.x-S*.6,q.y-S*1.02,S*1.2,S*1.2)}
-  cx.globalAlpha=1}
- for(const o of drones){if(o===d)continue;const q=proj(o.x,o.y);if(!q.s||q.f>FAR*.8)continue;const S=q.s*5;cx.save();cx.translate(q.x,q.y-S*2.4);cx.scale(S/20,S/20);cx.rotate(o.h-FPV.h-Math.PI/2);artDrone(cx,PAL[o.owner],now,0);cx.restore()}
+ for(const[q,u]of bb){const S=Math.min(vh*.9,q.s*9),xa=q.x-S*.62,xb=q.x+S*.62,st=Math.max(3,S/14),fz=Math.max(1.6,q.f-2.5);let lo=-1e9;
+  cx.save();cx.beginPath();cx.moveTo(xa,-vh*3);for(let x=xa;x<xb+st;x+=st){const oy=occ(x,fz)+1;if(oy>lo)lo=oy;cx.lineTo(Math.min(x,xb),oy)}cx.lineTo(xb,-vh*3);cx.closePath();
+  if(lo>q.y-S*1.05){cx.clip();const sp=sprite(u.type,u.owner,20);cx.globalAlpha=Math.min(1,(FAR*.9-q.f)/40);
+   cx.fillStyle='rgba(0,0,0,.28)';cx.beginPath();cx.ellipse(q.x,q.y,S*.42,S*.1,0,0,7);cx.fill();cx.drawImage(sp,q.x-S/2,q.y-S*.92,S,S);
+   if(u.type==='mlrs'&&u.owner!==0&&u.am>0){cx.strokeStyle='rgba(255,70,50,.9)';cx.lineWidth=2;cx.strokeRect(q.x-S*.6,q.y-S*1.02,S*1.2,S*1.2)}}
+  cx.globalAlpha=1;cx.restore()}
+ // ground hits: a fireball and its smoke
+ for(const b of blasts){if(b.air)continue;const t=now-b.t;if(t>2600)continue;const q=proj(b.x,b.y);if(!q.s||q.f>FAR*.8||q.y>occ(q.x,q.f-1.5)+q.s*2)continue;const p=t/2600,R=q.s*(b.r||5)*(.35+.9*Math.sqrt(p));
+  if(t<420){const a=1-t/420;cx.fillStyle='rgba(255,236,190,'+a+')';cx.beginPath();cx.arc(q.x,q.y-R*.3,R*(.5+.7*(1-a)),0,7);cx.fill();cx.fillStyle='rgba(255,150,60,'+(.8*a)+')';cx.beginPath();cx.arc(q.x,q.y-R*.3,R*(.9+.5*(1-a)),0,7);cx.fill()}
+  for(let k=0;k<4;k++){cx.fillStyle='rgba(58,54,50,'+(.42*(1-p))+')';cx.beginPath();cx.arc(q.x+Math.sin(k*2.4)*R*.35,q.y-R*(.3+p*(1.2+k*.5)),R*(.38+.1*k+p*.3),0,7);cx.fill()}}
+ // other aircraft
+ for(const o of drones){if(o===C.skip)continue;const q=proj(o.x,o.y,ftH(o.x+.5,o.y+.5)+FPV_ALT+.25);if(!q.s||q.f>FAR*.8||q.y>occ(q.x,q.f))continue;const S=Math.max(7,q.s*5);cx.save();cx.translate(q.x,q.y);cx.scale(S/20,S/20);cx.rotate(o.h-C.h-Math.PI/2);artDrone(cx,PAL[o.owner],now,0);cx.restore()}
+ // missiles on their arcs with smoke behind them, and the interceptor rockets that climb to meet them
+ for(const m of missiles){const f=Math.min(1,m.t/m.dur);
+  if(m!==C.skip){for(let k=low?3:7;k>=0;k--){const tf=f-k*.022;if(tf<0)continue;const p=mslPos(m,tf),q=proj(p[0],p[1],p[2]);if(!q.s||q.f>FAR||q.y>occ(q.x,q.f))continue;
+    if(k){cx.fillStyle='rgba(236,236,230,'+(.5*(1-k/8))+')';cx.beginPath();cx.arc(q.x,q.y,Math.max(1.5,q.s*(.5+k*.22)),0,7);cx.fill()}
+    else{const R=Math.max(2.5,q.s*.7);cx.fillStyle='rgba(255,190,110,.5)';cx.beginPath();cx.arc(q.x,q.y,R*2.2,0,7);cx.fill();cx.fillStyle=m.owner===0?'#eafff0':'#fff0e6';cx.beginPath();cx.arc(q.x,q.y,R,0,7);cx.fill()}}}
+  if(m.cut<1&&f>m.cut-.3&&!(C.skip&&C.skip.m===m)){const e0=samEase(m,f),E=mslPos(m,m.cut),sz=ftH(m.ix+.5,m.iy+.5)+.8;cx.lineCap='round';
+   for(let k=5;k>=0;k--){const e=Math.max(0,e0-k*.07),q=proj(m.ix+(E[0]-m.ix)*e,m.iy+(E[1]-m.iy)*e,sz+(E[2]-sz)*e);if(!q.s||q.f>FAR)continue;
+    if(k){cx.fillStyle='rgba(200,240,255,'+(.4*(1-k/6))+')';cx.beginPath();cx.arc(q.x,q.y,Math.max(1.2,q.s*(.3+k*.12)),0,7);cx.fill()}
+    else{const R=Math.max(2.2,q.s*.5);cx.fillStyle='rgba(140,235,255,.4)';cx.beginPath();cx.arc(q.x,q.y,R*2.4,0,7);cx.fill();cx.fillStyle='#eaffff';cx.beginPath();cx.arc(q.x,q.y,R,0,7);cx.fill()}}}}
+ // interceptions in the air: flash, ring, falling sparks
+ for(const b of blasts){if(!b.air)continue;const t=now-b.t;if(t>700)continue;const p=t/700,q=proj(b.x,b.y,ftH(b.x+.5,b.y+.5)+(b.sf?b.sf*mslApexD(b.dT):FPV_ALT));if(!q.s||q.f>FAR)continue;const R=Math.max(10,q.s*4);
+  if(p<.3){cx.fillStyle='rgba(255,255,255,'+(1-p/.3)+')';cx.beginPath();cx.arc(q.x,q.y,R*(.4+p*2.4),0,7);cx.fill()}
+  cx.strokeStyle='rgba(150,235,255,'+(.9*(1-p))+')';cx.lineWidth=2.5*(1-p)+.5;cx.beginPath();cx.arc(q.x,q.y,R*(.5+p*1.6),0,7);cx.stroke();
+  cx.fillStyle='rgba(255,200,120,'+(1-p)+')';for(let k=0;k<8;k++){const an=k*.785+b.x,d=R*p*(1+.4*(k%3));cx.fillRect(q.x+Math.cos(an)*d,q.y+Math.sin(an)*d*.7+p*p*R,2.5,2.5)}}
  // nation name tags float over each territory in view
  cx.font='700 '+Math.max(11,Math.min(14,vw/90))+'px "JetBrains Mono",ui-monospace,monospace';cx.textAlign='center';
  for(const q0 of P){if(!q0.alive||q0.tiles<40)continue;const q=proj(q0.sx/q0.tiles,q0.sy/q0.tiles);if(!q.s||q.f>FAR*.85||q.f<6||Math.abs(q.l)>q.f*FOV)continue;
-  const nm=(q0.id===0?'YOU':String(q0.name).toUpperCase())+' '+fmt(q0.troops),ty=q.y-Math.max(26,q.s*7),w=cx.measureText(nm).width+12,a=Math.min(1,(FAR*.85-q.f)/35);cx.globalAlpha=a;
-  cx.strokeStyle='rgba(244,246,242,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(q.x,q.y);cx.lineTo(q.x,ty+4);cx.stroke();
+  const nm=(q0.id===0?'YOU':String(q0.name).toUpperCase())+' '+fmt(q0.troops),ty=Math.min(q.y,occ(q.x,q.f))-Math.max(26,q.s*7),w=cx.measureText(nm).width+12,a=Math.min(1,(FAR*.85-q.f)/35);cx.globalAlpha=a;
+  cx.strokeStyle='rgba(244,246,242,.7)';cx.lineWidth=1;cx.beginPath();cx.moveTo(q.x,Math.min(q.y,occ(q.x,q.f)));cx.lineTo(q.x,ty+4);cx.stroke();
   cx.fillStyle='rgba(8,12,10,.62)';cx.fillRect(q.x-w/2,ty-13,w,17);cx.fillStyle=PAL[q0.id];cx.fillRect(q.x-w/2,ty-13,3,17);cx.fillStyle='#f4f6f2';cx.fillText(nm,q.x+1,ty);cx.globalAlpha=1}
  cx.textAlign='left';
- let tq=null;if(live&&!FPV.dv){tq=proj(FPV.tx,FPV.ty);if(tq.s){const bs=Math.max(16,Math.min(90,tq.s*DRONE_R*1.4)),p=.5+.5*Math.sin(now/170);cx.strokeStyle='rgba(255,80,60,'+(.75+.25*p)+')';cx.lineWidth=2;const x0=tq.x-bs,y0=tq.y-bs*.6,w=bs*2,h=bs*1.2,c=bs*.35;cx.beginPath();cx.moveTo(x0,y0+c);cx.lineTo(x0,y0);cx.lineTo(x0+c,y0);cx.moveTo(x0+w-c,y0);cx.lineTo(x0+w,y0);cx.lineTo(x0+w,y0+c);cx.moveTo(x0+w,y0+h-c);cx.lineTo(x0+w,y0+h);cx.lineTo(x0+w-c,y0+h);cx.moveTo(x0+c,y0+h);cx.lineTo(x0,y0+h);cx.lineTo(x0,y0+h-c);cx.stroke()}}
- cx.restore();
- // 4. the recording: lens darkening, scan lines, sensor noise, and the stamp in the corner
+ if(over)over(proj);
+ cx.restore();return proj}
+const FPV_ALT=4.3;
+// where a missile is in the air: the same straight ground track the game uses, lifted on an arc (for looks only)
+function mslApexD(dist){return Math.max(7,Math.min(46,dist*.2))}
+function mslPos(m,f){const x=m.x0+(m.x1-m.x0)*f,y=m.y0+(m.y1-m.y0)*f,A=mslApexD(Math.hypot(m.x1-m.x0,m.y1-m.y0)),z=(ftH(m.x0+.5,m.y0+.5)+.9)*(1-f)+ftH(m.x1+.5,m.y1+.5)*f+Math.sin(Math.PI*Math.max(0,Math.min(1,f)))*A;return[x,y,Math.max(z,ftH(x+.5,y+.5)+.45)]}
+function samEase(m,f){const q=Math.max(0,Math.min(1,(f-(m.cut-.3))/.3));return q*q*(3-2*q)}
+// corner brackets around a point on screen
+function fpvBox(x,y,bs,col){cx.strokeStyle=col;cx.lineWidth=2;const x0=x-bs,y0=y-bs*.6,w=bs*2,h=bs*1.2,c=bs*.35;cx.beginPath();cx.moveTo(x0,y0+c);cx.lineTo(x0,y0);cx.lineTo(x0+c,y0);cx.moveTo(x0+w-c,y0);cx.lineTo(x0+w,y0);cx.lineTo(x0+w,y0+c);cx.moveTo(x0+w,y0+h-c);cx.lineTo(x0+w,y0+h);cx.lineTo(x0+w-c,y0+h);cx.moveTo(x0+c,y0+h);cx.lineTo(x0,y0+h);cx.lineTo(x0,y0+h-c);cx.stroke()}
+// the recording itself: lens darkening, scan lines, sensor noise, and the stamp in the corner
+function fpvLens(now,title){
+ const vw=innerWidth,vh=innerHeight;
  cx.fillStyle='rgba(18,34,28,.16)';cx.fillRect(0,0,vw,vh);
  {const vg=cx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*.28,vw/2,vh/2,Math.hypot(vw,vh)*.56);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(.7,'rgba(0,0,0,.34)');vg.addColorStop(1,'rgba(0,0,0,.92)');cx.fillStyle=vg;cx.fillRect(0,0,vw,vh)}
  cx.fillStyle='rgba(0,0,0,.09)';for(let y=(now/40)%4;y<vh;y+=4)cx.fillRect(0,y,vw,1);
@@ -2125,21 +2233,102 @@ function drawFpv(now){
  cx.font=mono;cx.textBaseline='alphabetic';
  const pad=Math.max(14,vw*.022),D=new Date(),p2=n=>String(n).padStart(2,'0'),tzo=-D.getTimezoneOffset(),tz=(tzo<0?'-':'+')+p2(Math.floor(Math.abs(tzo)/60))+p2(Math.abs(tzo)%60);
  txt(D.getFullYear()+'-'+p2(D.getMonth()+1)+'-'+p2(D.getDate())+' T'+p2(D.getHours())+':'+p2(D.getMinutes())+':'+p2(D.getSeconds())+' '+tz,vw-pad,pad+lh,null,'right');
- txt('MONEYFRONT AIR · DRONE CAM',vw-pad,pad+lh*2,null,'right');txt(FPV.id,vw-pad,pad+lh*3,null,'right');
+ txt(title,vw-pad,pad+lh*2,null,'right');txt(FPV.id,vw-pad,pad+lh*3,null,'right');
  if(Math.floor(now/600)%2===0||FPV.lost){cx.fillStyle='#ff3b30';cx.beginPath();cx.arc(vw-pad-cx.measureText('REC').width-12,pad+lh*4-5,5,0,7);cx.fill()}txt('REC',vw-pad,pad+lh*4,'#ff6b61','right');
- txt('\u2715 EXIT · V',pad,pad+lh,'#f4f6f2');
+ txt('✕ EXIT · ESC',pad,pad+lh,'#f4f6f2');
+ // which feed V switches to next
+ if(!FPV.lost){const nx=fpvNext();txt(nx?'▸ '+FPV_NAME[nx[0]]+' CAM · V':'▸ MAP · V',pad,pad+lh*2.4,'#b9f55c')}
+ return{txt,mono,lh,pad,p2,D,vw,vh}}
+function fpvCompass(L,h,tb){const{txt,pad,vw}=L,cw=Math.min(420,vw*.5),x0=vw/2-cw/2,y0=pad+6,deg=((h*180/Math.PI+90)%360+360)%360;cx.save();cx.beginPath();cx.rect(x0,y0-4,cw,34);cx.clip();cx.strokeStyle='rgba(244,246,242,.8)';cx.lineWidth=1.5;cx.font='600 11px "JetBrains Mono",ui-monospace,monospace';
+ for(let a=Math.floor((deg-50)/10)*10;a<=deg+50;a+=10){const x=vw/2+(a-deg)*(cw/100),big=((a%90)+360)%90===0;cx.beginPath();cx.moveTo(x,y0);cx.lineTo(x,y0+(big?12:7));cx.stroke();if(big)txt(['N','E','S','W'][(((a%360)+360)%360)/90],x,y0+26,null,'center')}
+ if(tb!==null){const dd=(((tb-h)*180/Math.PI+540)%360)-180,x=vw/2+Math.max(-50,Math.min(50,dd))*(cw/100);cx.fillStyle='#ff5a46';cx.beginPath();cx.moveTo(x,y0+1);cx.lineTo(x-6,y0-9+8);cx.lineTo(x+6,y0-9+8);cx.closePath();cx.fill()}
+ cx.restore();cx.fillStyle='#b9f55c';cx.beginPath();cx.moveTo(vw/2,y0+14);cx.lineTo(vw/2-5,y0+22);cx.lineTo(vw/2+5,y0+22);cx.closePath();cx.fill();cx.font=L.mono}
+function fpvReticle(L){const rx=L.vw/2,ry=L.vh*.56,r=Math.max(18,L.vh*.035);cx.strokeStyle='rgba(244,246,242,.85)';cx.lineWidth=1.5;cx.beginPath();cx.arc(rx,ry,r,0,7);cx.moveTo(rx-r*2,ry);cx.lineTo(rx-r*.5,ry);cx.moveTo(rx+r*.5,ry);cx.lineTo(rx+r*2,ry);cx.moveTo(rx,ry-r*2);cx.lineTo(rx,ry-r*.5);cx.moveTo(rx,ry+r*.5);cx.lineTo(rx,ry+r*2);cx.stroke();cx.fillStyle='#ff5a46';cx.fillRect(rx-1.5,ry-1.5,3,3)}
+// feed cut: static, then back to the map. white>0 is the flash of an impact seen from the nose.
+function fpvStatic(L,now,big,small,white){const{txt,vw,vh,lh,p2,D}=L,a=Math.min(1,(now-FPV.lost)/160);
+ if(white>0){cx.fillStyle='rgba(255,255,255,'+white+')';cx.fillRect(0,0,vw,vh)}
+ cx.fillStyle='rgba(8,10,9,'+(.8*a*(1-(white||0)))+')';cx.fillRect(0,0,vw,vh);
+ cx.globalAlpha=1;for(let k=0;k<5;k++){const nx=(Math.random()*128)|0,ny=(Math.random()*128)|0;for(let y=-ny;y<vh;y+=128)for(let x=-nx;x<vw;x+=128)cx.drawImage(FPV.noise,x,y)}
+ for(let k=0;k<7;k++){cx.fillStyle='rgba(255,255,255,'+(Math.random()*.2)+')';cx.fillRect(0,Math.random()*vh,vw,1+Math.random()*5)}
+ cx.font='800 '+Math.max(22,Math.min(44,vw/22))+'px "JetBrains Mono",ui-monospace,monospace';txt(big,vw/2,vh/2,white>.5?'#101412':'#f4f6f2','center');cx.font=L.mono;txt(small+' '+p2(D.getHours())+':'+p2(D.getMinutes())+':'+p2(D.getSeconds()),vw/2,vh/2+lh*1.6,'#ff6b61','center')}
+const FPV_NAME={drone:'DRONE',missile:'MISSILE',mlrs:'MLRS'},FPV_ORDER=['drone','missile','mlrs'];
+function myDrone(){for(let k=drones.length-1;k>=0;k--)if(drones[k].owner===0&&!drones[k].dv)return drones[k];return null}
+function myMissile(){for(let k=missiles.length-1;k>=0;k--){const m=missiles[k];if(m.owner===0&&m.t/m.dur<Math.min(1,m.cut<1?m.cut:1)-.04)return m}return null}
+// things in the air that one of my MLRS batteries would care about
+function fpvThreats(){const out=[],al=P[0]&&P[0].allies;for(const d of drones)if(d.owner!==0&&!(al&&al.has(d.owner)))out.push({k:'DRONE',o:d,x:d.x,y:d.y,z:ftH(d.x+.5,d.y+.5)+FPV_ALT});
+ for(const m of missiles)if(m.owner!==0&&!(al&&al.has(m.owner))){const p=mslPos(m,Math.min(1,m.t/m.dur));out.push({k:'MISSILE',o:m,x:p[0],y:p[1],z:p[2]})}return out}
+function myMlrs(){let best=null,bd=1e18;const th=fpvThreats();for(const u of units){if(u.type!=='mlrs'||u.owner!==0)continue;let d=1e17;for(const t of th)d=Math.min(d,(t.x-u.x)**2+(t.y-u.y)**2);if(d<bd){bd=d;best=u}}return best}
+// the next feed V would switch to, in the order drone, missile, MLRS; null means back to the map
+function fpvNext(){const c=[myDrone(),myMissile(),myMlrs()];for(let k=(FPV.on?FPV_ORDER.indexOf(FPV.mode):-1)+1;k<3;k++)if(c[k])return[FPV_ORDER[k],c[k]];return null}
+function fpvCycle(){const n=fpvNext();if(FPV.on)fpvExit();if(!n)return false;if(n[0]==='drone')fpvEnter(n[1]);else fpvWatch(n[0],n[1]);return true}
+function fpvCtl(o){const d=FPV.d;if(!d)return;if(MP){if(MP.sock&&d._u!==undefined)MP.sock.emit('c',Object.assign({t:'dctl',u:d._u},o))}else droneCtl(P[0],d,o)}
+function fpvOpen(kind,seed){
+ if(typeof closeMenu==='function')closeMenu();if(mode)setMode(null);
+ if(!FPV.cv){FPV.cv=document.createElement('canvas');FPV.cv.width=FPV.cv.height=16;
+  FPV.noise=document.createElement('canvas');FPV.noise.width=FPV.noise.height=128;const n=FPV.noise.getContext('2d'),im=n.createImageData(128,128);for(let i=0;i<im.data.length;i+=4){const v=(Math.random()*255)|0;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=17}n.putImageData(im,0,0)}
+ FPV.on=true;FPV.mode=kind;FPV.d=FPV.m=FPV.u=null;FPV.roll=0;FPV.st=0;FPV.dv=0;FPV.lost=0;FPV.end='';FPV.shot=null;FPV.trk=null;FPV.f=0;FPV.cz=0;FPV.t0=performance.now();FPV.keys.l=FPV.keys.r=false;FT.colT=0;
+ FPV.id=(kind==='drone'?'X':kind==='missile'?'M':'B')+String(60000000+((Math.abs(seed|0)+(g.t|0))%39999999)).slice(0,8);
+ document.body.classList.add('fpv');dirty=true}
+function fpvEnter(d){
+ if(!d||FPV.on)return;fpvOpen('drone',d.tx*7919+d.ty*104729);
+ FPV.d=d;FPV.x=d.x;FPV.y=d.y;FPV.h=d.h;fpvCtl({man:1,st:0});sfx('launch')}
+// watch-only feeds: these read the game and never send it anything
+function fpvWatch(kind,o){
+ if(!o||FPV.on||(kind!=='missile'&&kind!=='mlrs'))return;fpvOpen(kind,kind==='missile'?o.x1*7919+o.y1*104729:o.x*7919+o.y*104729);
+ if(kind==='missile'){FPV.m=o;FPV.f=Math.min(1,o.t/o.dur)}else{FPV.u=o;FPV.ch=NaN}
+ sfx('launch')}
+function fpvExit(){
+ if(!FPV.on)return;const d=FPV.d;if(d&&drones.indexOf(d)>=0&&!d.dv)fpvCtl({man:0,st:0});
+ FPV.on=false;FPV.d=FPV.m=FPV.u=null;FPV.shot=null;document.body.classList.remove('fpv');terrKey='';dirty=true}
+function fpvDive(){const d=FPV.d;if(FPV.on&&FPV.mode==='drone'&&d&&drones.indexOf(d)>=0&&!d.dv){fpvCtl({dv:1});sfx('launch')}}
+function fpvPtr(e,down){
+ const fx=e.clientX/innerWidth;
+ if(down){if(e.clientX<240&&e.clientY<64){fpvExit();return}if(e.clientX<240&&e.clientY<112){fpvCycle();return}
+  if(FPV.mode!=='drone')return;if(fx<.3)FPV.keys.l=true;else if(fx>.7)FPV.keys.r=true;else FPV.tap=true}
+ else{FPV.keys.l=FPV.keys.r=false;if(FPV.tap&&fx>=.3&&fx<=.7)fpvDive();FPV.tap=false}}
+// clicking one of my missiles on the map rides along with it
+function fpvClickMissile(e){
+ if(mode||!g||g.pick||g.over||FPV.on)return false;const{sc,ox,oy}=view();
+ for(const m of missiles){if(m.owner!==0)continue;const f=Math.min(1,m.t/m.dur),x=(m.x0+(m.x1-m.x0)*f+.5)*sc+ox,y=(m.y0+(m.y1-m.y0)*f+.5)*sc+oy-Math.sin(Math.PI*f)*Math.min(170,Math.hypot(m.x1-m.x0,m.y1-m.y0)*sc*.38);
+  if(Math.hypot(e.clientX-x,e.clientY-y)<24){fpvWatch('missile',m);return true}}
+ return false}
+addEventListener('keydown',e=>{
+ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!g||g.pick||g.over)return;const k=e.key.toLowerCase();
+ if(!FPV.on){if(k==='v'){e.preventDefault();if(!fpvCycle())flash('Nothing to watch yet. Launch a drone (D) or a missile (M), or build an MLRS (R).')}return}
+ e.stopImmediatePropagation();
+ if(FPV.mode==='drone'&&(k==='a'||k==='arrowleft')){FPV.keys.l=true;e.preventDefault()}else if(FPV.mode==='drone'&&(k==='d'||k==='arrowright')){FPV.keys.r=true;e.preventDefault()}
+ else if(k===' '||k==='enter'){e.preventDefault();fpvDive()}else if(k==='v'){e.preventDefault();fpvCycle()}else if(k==='escape'){e.preventDefault();fpvExit()}
+},true);
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='a'||k==='arrowleft')FPV.keys.l=false;if(k==='d'||k==='arrowright')FPV.keys.r=false});
+addEventListener('blur',()=>{FPV.keys.l=FPV.keys.r=false});
+function drawFpv(now){
+ if(FPV.mode==='missile')return drawMissileCam(now);if(FPV.mode==='mlrs')return drawMlrsCam(now);
+ const vw=innerWidth,vh=innerHeight,d=FPV.d,live=!!d&&drones.indexOf(d)>=0,dtf=Math.min(100,frameDt||16);
+ if(live){FPV.x+=(d.x-FPV.x)*(MP?Math.min(1,dtf/120):1);FPV.y+=(d.y-FPV.y)*(MP?Math.min(1,dtf/120):1);const da=((d.h-FPV.h+Math.PI*3)%(Math.PI*2))-Math.PI;FPV.h+=da*Math.min(1,dtf/(MP?160:60));FPV.dv=d.dv||0;FPV.fuel=d.fuel;FPV.tx=d.tx;FPV.ty=d.ty;FPV.man=d.man}
+ else if(!FPV.lost)FPV.lost=now;
+ if(FPV.lost&&now-FPV.lost>1250){const i=Math.max(0,Math.min(H-1,Math.round(FPV.y)))*W+Math.max(0,Math.min(W-1,Math.round(FPV.x)));fpvExit();jumpTo(i);return false}
+ if((g&&g.over)||!P[0].alive){fpvExit();return false}
+ const st=live&&!FPV.dv?(FPV.keys.r?1:0)-(FPV.keys.l?1:0):0;if(st!==FPV.st){FPV.st=st;if(live)fpvCtl({st})}
+ FPV.roll+=(st*.17-FPV.roll)*Math.min(1,dtf/170);
+ const dive=FPV.dv>0?Math.min(1,FPV.dv/DRONE_DIVE):0,ch=Math.cos(FPV.h),sh=Math.sin(FPV.h);
+ // the camera: horizon, roll and dive as before; height now rides a fixed distance above the ground under and just ahead of the drone
+ if(FT.key!==elG)ftBuild();
+ const shake=live?1:0,bob=Math.sin(now/310)*2.2*shake+Math.sin(now/97)*.8*shake,rollNow=FPV.roll+Math.sin(now/530)*.006*shake;
+ const hy=vh*(.4-dive*1.05)+bob,Fx=.6*vw/.85,alt=Math.max(3.8,Math.min(7,9*(vh*.6)/Fx))*(1-dive*.8);
+ let gnd=ftH(FPV.x+.5,FPV.y+.5),gA=gnd;for(let k=1;k<=4;k++)gA=Math.max(gA,ftH(FPV.x+.5+ch*k*3,FPV.y+.5+sh*k*3)-k*.25);
+ const want=gA+alt;if(!FPV.cz)FPV.cz=want;FPV.cz+=(want-FPV.cz)*Math.min(1,dtf/(want>FPV.cz?260:520));FPV.cz=Math.max(FPV.cz,gnd+Math.min(alt,1.5+2*(1-dive)));
+ const ring=live&&!FPV.dv?{x:FPV.tx,y:FPV.ty,r:DRONE_R,a:.6+.4*(.5+.5*Math.sin(now/170))}:null;
+ let tq=null;
+ fpvScene(now,{x:FPV.x,y:FPV.y,z:FPV.cz,h:FPV.h,pitch:Math.atan((hy-vh/2)/Fx),roll:rollNow,ring,skip:d},proj=>{
+  if(live&&!FPV.dv){tq=proj(FPV.tx,FPV.ty);if(tq.s){const bs=Math.max(16,Math.min(90,tq.s*DRONE_R*1.4)),p=.5+.5*Math.sin(now/170);fpvBox(tq.x,tq.y,bs,'rgba(255,80,60,'+(.75+.25*p)+')')}}});
+ const L=fpvLens(now,'MONEYFRONT AIR · DRONE CAM'),{txt,mono,lh,pad}=L;
  if(!FPV.lost){
-  // compass tape with the target's bearing
-  {const cw=Math.min(420,vw*.5),x0=vw/2-cw/2,y0=pad+6,deg=((FPV.h*180/Math.PI+90)%360+360)%360;cx.save();cx.beginPath();cx.rect(x0,y0-4,cw,34);cx.clip();cx.strokeStyle='rgba(244,246,242,.8)';cx.lineWidth=1.5;cx.font='600 11px "JetBrains Mono",ui-monospace,monospace';
-   for(let a=Math.floor((deg-50)/10)*10;a<=deg+50;a+=10){const x=vw/2+(a-deg)*(cw/100),big=((a%90)+360)%90===0;cx.beginPath();cx.moveTo(x,y0);cx.lineTo(x,y0+(big?12:7));cx.stroke();if(big)txt(['N','E','S','W'][(((a%360)+360)%360)/90],x,y0+26,null,'center')}
-   if(live&&!FPV.dv){const tb=Math.atan2(FPV.ty-FPV.y,FPV.tx-FPV.x),dd=(((tb-FPV.h)*180/Math.PI+540)%360)-180,x=vw/2+Math.max(-50,Math.min(50,dd))*(cw/100);cx.fillStyle='#ff5a46';cx.beginPath();cx.moveTo(x,y0+1);cx.lineTo(x-6,y0-9+8);cx.lineTo(x+6,y0-9+8);cx.closePath();cx.fill()}
-   cx.restore();cx.fillStyle='#b9f55c';cx.beginPath();cx.moveTo(vw/2,y0+14);cx.lineTo(vw/2-5,y0+22);cx.lineTo(vw/2+5,y0+22);cx.closePath();cx.fill();cx.font=mono}
-  // reticle
-  {const rx=vw/2,ry=vh*.56,r=Math.max(18,vh*.035);cx.strokeStyle='rgba(244,246,242,.85)';cx.lineWidth=1.5;cx.beginPath();cx.arc(rx,ry,r,0,7);cx.moveTo(rx-r*2,ry);cx.lineTo(rx-r*.5,ry);cx.moveTo(rx+r*.5,ry);cx.lineTo(rx+r*2,ry);cx.moveTo(rx,ry-r*2);cx.lineTo(rx,ry-r*.5);cx.moveTo(rx,ry+r*.5);cx.lineTo(rx,ry+r*2);cx.stroke();cx.fillStyle='#ff5a46';cx.fillRect(rx-1.5,ry-1.5,3,3)}
+  fpvCompass(L,FPV.h,live&&!FPV.dv?Math.atan2(FPV.ty-FPV.y,FPV.tx-FPV.x):null);
+  fpvReticle(L);
   // telemetry, bottom left
-  const dist=Math.hypot(FPV.tx-FPV.x,FPV.ty-FPV.y),bat=Math.max(0,FPV.fuel/DRONE_FUEL),alt=Math.round(120*(1-dive*.92)),by=vh-pad-lh*4.2;
+  const dist=Math.hypot(FPV.tx-FPV.x,FPV.ty-FPV.y),bat=Math.max(0,FPV.fuel/DRONE_FUEL),altM=Math.round(28*(FPV.cz-gnd)),by=vh-pad-lh*4.2;
   const ti=Math.max(0,Math.min(H-1,Math.round(FPV.y)))*W+Math.max(0,Math.min(W-1,Math.round(FPV.x))),ov=owner[ti],over=ov===WATER?'WATER':ov===NEUTRAL?'OPEN LAND':ov===0?'YOUR LAND':String(P[ov].name).toUpperCase();
-  txt('SPD '+String(Math.round(DRONE_SPEED*(FPV.dv?1.6:1))).padStart(3,' ')+'   ALT '+String(alt).padStart(3,' ')+' M',pad,by);
+  txt('SPD '+String(Math.round(DRONE_SPEED*(FPV.dv?1.6:1))).padStart(3,' ')+'   ALT '+String(altM).padStart(3,' ')+' M',pad,by);
   txt('HDG '+String(Math.round(((FPV.h*180/Math.PI+90)%360+360)%360)).padStart(3,'0')+'   TGT '+String(Math.round(dist)).padStart(3,' '),pad,by+lh);
   txt('OVER '+over,pad,by+lh*2,ov===0||ov>=WATER?'#f4f6f2':'#ffd34d');
   {const bw=Math.min(190,vw*.3),bx=pad+cx.measureText('BAT ').width,yy=by+lh*3;txt('BAT',pad,yy,bat<.25?'#ff6b61':'#f4f6f2');cx.strokeStyle='rgba(244,246,242,.85)';cx.lineWidth=1.5;cx.strokeRect(bx,yy-11,bw,11);cx.fillStyle=bat<.25?'#ff5a46':'#b9f55c';cx.fillRect(bx+2,yy-9,(bw-4)*bat,7);txt(Math.ceil(FPV.fuel/1000)+'s',bx+bw+8,yy,bat<.25?'#ff6b61':'#f4f6f2')}
@@ -2147,15 +2336,89 @@ function drawFpv(now){
   let warn='';for(const u of units)if(u.type==='mlrs'&&u.owner!==0&&u.am>0&&(u.x-FPV.x)**2+(u.y-FPV.y)**2<=(MLRS_R*DRONE_MLRS*1.5)**2){warn='MLRS NEAR · TURN AWAY';break}
   if(FPV.dv)warn='TERMINAL DIVE';else if(bat<.2&&!warn)warn='LOW BATTERY';
   if(warn&&Math.floor(now/260)%2===0){cx.font='800 '+Math.max(16,Math.min(26,vw/40))+'px "JetBrains Mono",ui-monospace,monospace';txt(warn,vw/2,vh*.3,'#ff5a46','center');cx.font=mono}
-  if(tq&&!tq.s&&!FPV.dv){const left=tq.l<0;txt(left?'\u25C0 TARGET':'TARGET \u25B6',left?pad:vw-pad,vh*.5,'#ff5a46',left?'left':'right')}
-  if(!FPV.dv){const touch=matchMedia('(pointer:coarse)').matches;txt(touch?'HOLD LEFT / RIGHT TO STEER · TAP CENTRE TO DIVE':'A / D  STEER    SPACE  DIVE    V  BACK TO MAP',vw/2,vh-pad,'rgba(244,246,242,.92)','center')}
+  if(tq&&!tq.s&&!FPV.dv){const left=tq.l<0;txt(left?'◀ TARGET':'TARGET ▶',left?pad:vw-pad,vh*.5,'#ff5a46',left?'left':'right')}
+  if(!FPV.dv){const touch=matchMedia('(pointer:coarse)').matches;txt(touch?'HOLD LEFT / RIGHT TO STEER · TAP CENTRE TO DIVE':'A / D  STEER    SPACE  DIVE    V  NEXT CAM    ESC  MAP',vw/2,vh-pad,'rgba(244,246,242,.92)','center')}
   txt(FPV.man?'MANUAL':'AUTO',vw-pad,vh-pad,'#b9f55c','right');
- }else{
-  // feed cut: static, then back to the map
-  const a=Math.min(1,(now-FPV.lost)/160);cx.fillStyle='rgba(8,10,9,'+(.8*a)+')';cx.fillRect(0,0,vw,vh);
-  cx.globalAlpha=1;for(let k=0;k<5;k++){const nx=(Math.random()*128)|0,ny=(Math.random()*128)|0;for(let y=-ny;y<vh;y+=128)for(let x=-nx;x<vw;x+=128)cx.drawImage(FPV.noise,x,y)}
-  for(let k=0;k<7;k++){cx.fillStyle='rgba(255,255,255,'+(Math.random()*.2)+')';cx.fillRect(0,Math.random()*vh,vw,1+Math.random()*5)}
-  cx.font='800 '+Math.max(22,Math.min(44,vw/22))+'px "JetBrains Mono",ui-monospace,monospace';txt('SIGNAL LOST',vw/2,vh/2,'#f4f6f2','center');cx.font=mono;txt('FEED ENDED '+p2(D.getHours())+':'+p2(D.getMinutes())+':'+p2(D.getSeconds()),vw/2,vh/2+lh*1.6,'#ff6b61','center')}
+ }else fpvStatic(L,now,'SIGNAL LOST','FEED ENDED',0);
+ cx.textAlign='left';dirty=true;return true}
+// Missile nose camera: rides one of my missiles from launch to impact. Reads the missile, changes nothing.
+function drawMissileCam(now){
+ const vw=innerWidth,vh=innerHeight,m=FPV.m,live=!!m&&missiles.indexOf(m)>=0,Fx=.6*vw/.85;
+ if((g&&g.over)||!m){fpvExit();return false}
+ if(FT.key!==elG)ftBuild();
+ const hit=!(m.cut<1);
+ if(live)FPV.f=Math.max(0,Math.min(1,m.t/m.dur));
+ else{if(!FPV.lost){FPV.lost=now;FPV.end=hit?'hit':'cut';FPV.f=hit?Math.max(FPV.f,.985):FPV.f}}
+ if(FPV.lost&&now-FPV.lost>(hit?1500:1250)){const p=mslPos(m,hit?1:FPV.f),i=Math.max(0,Math.min(H-1,Math.round(p[1])))*W+Math.max(0,Math.min(W-1,Math.round(p[0])));fpvExit();jumpTo(i);return false}
+ const f=FPV.f,dist=Math.max(1,Math.hypot(m.x1-m.x0,m.y1-m.y0)),A=mslApexD(dist),p=mslPos(m,f),h=Math.atan2(m.y1-m.y0,m.x1-m.x0);
+ // the nose follows the arc: up on the climb (tilted so the ground stays in frame), level at the top, then steeply down at the target
+ const sm=Math.max(0,Math.min(1,(f-.55)/.45)),term=sm*sm*(3-2*sm);let pitch=Math.atan2(A*Math.PI*Math.cos(Math.PI*f),dist)*.6-.2-term*.42;pitch=Math.min(pitch,Math.atan(.07*vh/Fx));
+ const rumble=Math.max(0,1-f*7),roll=Math.sin(now/230)*.014+Math.sin(now/37)*.02*rumble+Math.sin(now/61)*.012*term;
+ const left=(1-f)*dist,pul=.5+.5*Math.sin(now/150);let tq=null;
+ fpvScene(now,{x:p[0],y:p[1],z:p[2],h,pitch,roll,ring:{x:m.x1,y:m.y1,r:MISSILE_R,a:.5+.4*pul},skip:m},proj=>{
+  tq=proj(m.x1,m.y1);if(tq.s){const bs=Math.max(18,Math.min(vh*.3,tq.s*MISSILE_R*.9));fpvBox(tq.x,Math.max(-vh,Math.min(vh*1.2,tq.y)),bs,'rgba(255,80,60,'+(.75+.25*pul)+')')}});
+ const L=fpvLens(now,'MONEYFRONT AIR · MISSILE CAM'),{txt,mono,lh,pad}=L;
+ if(!FPV.lost){
+  fpvCompass(L,h,h);fpvReticle(L);
+  const by=vh-pad-lh*4.2,spd=Math.round(dist/(m.dur/1000)),ti=Math.max(0,Math.min(H-1,Math.round(m.y1)))*W+Math.max(0,Math.min(W-1,Math.round(m.x1))),ov=owner[ti];
+  txt('SPD '+String(spd).padStart(3,' ')+'   ALT '+String(Math.round(28*Math.max(0,p[2]-ftH(p[0]+.5,p[1]+.5)))).padStart(4,' ')+' M',pad,by);
+  txt('TGT '+String(Math.round(left)).padStart(3,' ')+'   T-'+(Math.max(0,(1-f)*m.dur)/1000).toFixed(1)+'s',pad,by+lh);
+  txt('AIM '+(ov===WATER?'WATER':ov===NEUTRAL?'OPEN LAND':ov===0?'YOUR LAND':String(P[ov]?P[ov].name:'').toUpperCase()),pad,by+lh*2,'#ffd34d');
+  txt(f<.18?'BOOST':f<.55?'MIDCOURSE':'TERMINAL',pad,by+lh*3,f<.55?'#f4f6f2':'#ff6b61');
+  let warn=f>.72?'TERMINAL':'';if(m.cut<1&&f>m.cut-.3)warn='INTERCEPTOR INBOUND';
+  if(warn&&Math.floor(now/220)%2===0){cx.font='800 '+Math.max(16,Math.min(26,vw/40))+'px "JetBrains Mono",ui-monospace,monospace';txt(warn,vw/2,vh*.3,'#ff5a46','center');cx.font=mono}
+  txt(matchMedia('(pointer:coarse)').matches?'WATCH ONLY · TAP EXIT TO LEAVE':'WATCH ONLY    V  NEXT CAM    ESC  MAP',vw/2,vh-pad,'rgba(244,246,242,.92)','center');
+  txt('NOSE CAM',vw-pad,vh-pad,'#b9f55c','right');
+ }else if(FPV.end==='hit'){const t=now-FPV.lost;fpvStatic(L,now,t<650?'IMPACT':'SIGNAL LOST','FEED ENDED',Math.max(0,1-t/650))}
+ else fpvStatic(L,now,'SIGNAL LOST','INTERCEPTED',0);
+ cx.textAlign='left';dirty=true;return true}
+// MLRS battery camera: ground level at one of my batteries, turned toward the nearest threat; when the battery fires, the view rides the rocket to the hit. Reads only.
+function drawMlrsCam(now){
+ const vw=innerWidth,vh=innerHeight,u=FPV.u,live=!!u&&units.indexOf(u)>=0&&u.owner===0&&u.type==='mlrs',Fx=.6*vw/.85,dtf=Math.min(100,frameDt||16);
+ if((g&&g.over)||!u){fpvExit();return false}
+ if(FT.key!==elG)ftBuild();
+ if(!live&&!FPV.lost)FPV.lost=now;
+ if(FPV.lost&&now-FPV.lost>1250){const i=Math.max(0,Math.min(H-1,u.y|0))*W+Math.max(0,Math.min(W-1,u.x|0));fpvExit();jumpTo(i);return false}
+ const bz=ftH(u.x+.5,u.y+.5),S0=[u.x,u.y,bz+.8];
+ // did this battery just fire? at a missile (the game flies that rocket for the last 30% before the cut) or at a drone (the kill is instant, so the rocket is replayed)
+ if(!FPV.shot&&live){
+  for(const m of missiles)if(m.cut<1&&m.ix===u.x&&m.iy===u.y){const f=m.t/m.dur;if(f>=m.cut-.3&&f<m.cut){FPV.shot={k:'m',m,t:now,E:mslPos(m,m.cut),e:0,hit:0};break}}
+  if(!FPV.shot)for(const b of blasts)if(b.air&&!b.sf&&b.ix===u.x&&b.iy===u.y&&now-b.t<250&&b!==FPV.lastB){FPV.lastB=b;FPV.shot={k:'d',b,t:now,E:[b.x,b.y,ftH(b.x+.5,b.y+.5)+FPV_ALT],e:0,hit:0};break}}
+ const sh=FPV.shot;let C,tag='',tq=null,tgt=null;
+ if(sh){
+  if(!sh.hit){if(sh.k==='m'){if(missiles.indexOf(sh.m)<0)sh.hit=now;else sh.e=samEase(sh.m,sh.m.t/sh.m.dur)}else{const q=Math.min(1,(now-sh.t)/700);sh.e=q*q*(3-2*q);if(q>=1)sh.hit=now}}
+  if(sh.hit&&now-sh.hit>900){FPV.shot=null;FPV.ch=NaN}
+  const E=sh.E,e=Math.min(.94,sh.e),dx=E[0]-S0[0],dy=E[1]-S0[1],dh=Math.max(1,Math.hypot(dx,dy)),h=Math.atan2(dy,dx),x=S0[0]+dx*e,y=S0[1]+dy*e,z=Math.max(S0[2]+(E[2]-S0[2])*e,ftH(x+.5,y+.5)+.6);
+  // the rocket climbs, but the lens is tipped so the ground falling away stays in the bottom of the frame
+  C={x,y,z,h,pitch:Math.min(Math.atan2(E[2]-S0[2],dh)*.5,Math.atan(.2*vh/Fx)),roll:Math.sin(now/41)*.02+Math.sin(now/170)*.03,skip:sh};tgt={x:E[0],y:E[1],z:E[2]};
+  if(sh.k==='m'&&!sh.hit){const p=mslPos(sh.m,Math.min(1,sh.m.t/sh.m.dur));tgt={x:p[0],y:p[1],z:p[2]}}
+  tag=sh.hit?'TARGET DESTROYED':'ROCKET AWAY'}
+ else{
+  // nearest threat, or a slow sweep of the sky when there is none
+  const th=fpvThreats();let best=null,bd=(MLRS_R*3)**2;for(const t of th){const d=(t.x-u.x)**2+(t.y-u.y)**2;if(d<bd){bd=d;best=t}}
+  const cz=bz+2.3;let wh,wp=-.05;
+  if(best){wh=Math.atan2(best.y-u.y,best.x-u.x);wp=Math.max(-.08,Math.min(Math.atan(.24*vh/Fx),Math.atan2(best.z-cz,Math.max(2,Math.sqrt(bd)))-.06));tgt=best;tag='TRACKING '+best.k+' · '+Math.round(Math.sqrt(bd))}
+  else{wh=(FPV.ch===FPV.ch?FPV.ch:-Math.PI/2)+.00016*dtf;tag='SCANNING · NO CONTACTS'}
+  if(FPV.ch!==FPV.ch){FPV.ch=wh;FPV.cp=wp}
+  const da=((wh-FPV.ch+Math.PI*3)%(Math.PI*2))-Math.PI;FPV.ch+=da*Math.min(1,dtf/(best?320:1));FPV.cp+=(wp-FPV.cp)*Math.min(1,dtf/400);
+  C={x:u.x,y:u.y,z:cz,h:FPV.ch,pitch:FPV.cp,roll:Math.sin(now/900)*.004,skip:null}}
+ const pul=.5+.5*Math.sin(now/150);
+ fpvScene(now,C,proj=>{if(tgt){tq=proj(tgt.x,tgt.y,tgt.z);if(tq.s&&!(sh&&sh.hit))fpvBox(tq.x,tq.y,Math.max(14,Math.min(70,tq.s*5)),'rgba(255,80,60,'+(.75+.25*pul)+')')}});
+ const L=fpvLens(now,sh?'MONEYFRONT AIR · MLRS ROCKET CAM':'MONEYFRONT AIR · MLRS CAM'),{txt,mono,lh,pad}=L;
+ if(sh&&sh.hit){const t=now-sh.hit,a=Math.max(0,1-t/420);if(a>0){cx.fillStyle='rgba(255,255,255,'+a+')';cx.fillRect(0,0,vw,vh)}if(t<520){cx.globalAlpha=.8;for(let k=0;k<3;k++){const nx=(Math.random()*128)|0,ny=(Math.random()*128)|0;for(let y=-ny;y<vh;y+=128)for(let x=-nx;x<vw;x+=128)cx.drawImage(FPV.noise,x,y)}cx.globalAlpha=1}}
+ if(!FPV.lost){
+  fpvCompass(L,C.h,tgt?Math.atan2(tgt.y-C.y,tgt.x-C.x):null);fpvReticle(L);
+  const by=vh-pad-lh*4.2,am=u.am|0;
+  txt('RKT '+am+' / '+MLRS_AMMO+'   RNG '+MLRS_R,pad,by);
+  txt('HDG '+String(Math.round(((C.h*180/Math.PI+90)%360+360)%360)).padStart(3,'0')+'   ELV '+String(Math.round(C.pitch*57.3)).padStart(2,' '),pad,by+lh);
+  txt(tag,pad,by+lh*2,sh||tgt?'#ffd34d':'#f4f6f2');
+  {const bw=Math.min(190,vw*.3),bx=pad+cx.measureText('RDY ').width,yy=by+lh*3,rd=am>=MLRS_AMMO?1:Math.max(0,1-(u.cd||0)/MLRS_CD);txt('RDY',pad,yy);cx.strokeStyle='rgba(244,246,242,.85)';cx.lineWidth=1.5;cx.strokeRect(bx,yy-11,bw,11);cx.fillStyle=am>0?'#b9f55c':'#ff5a46';cx.fillRect(bx+2,yy-9,(bw-4)*rd,7)}
+  const warn=sh?(sh.hit?'SPLASH':'ROCKET AWAY'):am<=0?'RACK EMPTY · RELOADING':'';
+  if(warn&&Math.floor(now/240)%2===0){cx.font='800 '+Math.max(16,Math.min(26,vw/40))+'px "JetBrains Mono",ui-monospace,monospace';txt(warn,vw/2,vh*.3,'#ff5a46','center');cx.font=mono}
+  if(tq&&!tq.s&&!sh){const left=tq.l<0;txt(left?'◀ CONTACT':'CONTACT ▶',left?pad:vw-pad,vh*.5,'#ff5a46',left?'left':'right')}
+  txt(matchMedia('(pointer:coarse)').matches?'WATCH ONLY · TAP EXIT TO LEAVE':'WATCH ONLY    V  NEXT CAM    ESC  MAP',vw/2,vh-pad,'rgba(244,246,242,.92)','center');
+  txt(sh?'ROCKET':'BATTERY',vw-pad,vh-pad,'#b9f55c','right');
+ }else fpvStatic(L,now,'SIGNAL LOST','BATTERY LOST',0);
  cx.textAlign='left';dirty=true;return true}
 // ---- Stakes preview UI ----
 function stakeUi(){const b=$('#stake'),h=$('#lbSol');if(!b)return;if(h)h.hidden=!stakeOn();if(!STK.ok||!g){b.hidden=true;return}b.hidden=false;
@@ -2258,7 +2521,7 @@ function endPtr(e,cancel){
  if(pinch){if(ptrs.size<2)pinch=null;drag=null;return}
  const d=drag;drag=null;cv.style.cursor='';if(!d||cancel)return;
  if(d.moved){if(d.btn===2)suppressMenu=true;return}
- if(d.btn===0)doClick(e);
+ if(d.btn===0){if(fpvClickMissile(e))return;doClick(e)}
 }
 cv.addEventListener('pointerup',e=>endPtr(e,false));
 cv.addEventListener('pointercancel',e=>endPtr(e,true));
