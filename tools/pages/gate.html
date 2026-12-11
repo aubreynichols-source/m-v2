@@ -14,7 +14,7 @@
 <script>
 // Private-preview PIN screen. Keeps casual visitors and scanners out; not real security (the PIN is in this file).
 (function(){
- var PIN='12345',KEY='mf_gate';
+ var PIN='123',KEY='mf_gate';
  try{if(window.self!==window.top||location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return}catch(e){return}
  try{if(localStorage.getItem(KEY)==='ok')return}catch(e){}
  var root=document.documentElement;root.classList.add('mf-locked');
